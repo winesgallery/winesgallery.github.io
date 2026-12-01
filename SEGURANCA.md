@@ -1,11 +1,11 @@
 # Segurança — autenticação no servidor
 
 ## O que mudou
-- `api/login.js`: usuário e senha são validados **no servidor**; devolve um token assinado (12 h).
+- `api/_login.js` (chamado por `POST /api/db` com `method:'login'`): usuário e senha são validados **no servidor**; devolve um token assinado (12 h).
 - `api/_auth.js`: token, hash de senha (scrypt), CORS e a guarda `requireAuth`.
 - `api/db.js`: valida entrada, lista de tabelas permitidas (`bling_tokens` nunca), perfis, `update`/`delete` exigem filtro, `senha_hash` nunca volta ao navegador.
 - Demais funções (`send-email`, `upload-*`, `extract-receipt`, `bling*`, `sync-bling`) exigem sessão. `bling-auth` e `bling-connect` ficam abertos (retorno do OAuth do Bling).
-- `index.html`: login via `/api/login`; o token é anexado automaticamente em toda chamada `/api/`. Senhas fixas (`defaultUsers`) removidas.
+- `index.html`: login via `/api/db` (`method:'login'`); o token é anexado automaticamente em toda chamada `/api/`. Senhas fixas (`defaultUsers`) removidas.
 
 ## Variáveis na Vercel
 | Variável | Para quê |

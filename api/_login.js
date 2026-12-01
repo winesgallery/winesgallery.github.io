@@ -1,6 +1,8 @@
-// api/login.js — valida usuário/senha NO SERVIDOR e devolve um token de sessão assinado.
+// api/_login.js — valida usuário/senha NO SERVIDOR e devolve um token de sessão assinado.
 // O navegador nunca mais recebe a tabela de usuários com senhas.
-import { applyCors, signToken, checkPassword, hashPassword, enforcing } from './_auth.js';
+// Chamado por api/db.js quando o body traz { method: 'login' }. Fica num arquivo com prefixo "_"
+// porque o plano Hobby da Vercel limita a 12 funções (api/*.js sem "_").
+import { signToken, checkPassword, hashPassword, enforcing } from './_auth.js';
 
 const ROLE_NAME = { 4: 'admin', 5: 'gerente', 6: 'vendedor', 7: 'coordenador' };
 const MAX_FALHAS = 8;
@@ -23,9 +25,7 @@ function registraFalha(k) {
   else r.n += 1;
 }
 
-export default async function handler(req, res) {
-  applyCors(req, res, 'POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+export async function handleLogin(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
 
   const SUPABASE_URL = process.env.SUPABASE_URL;

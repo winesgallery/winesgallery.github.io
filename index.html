@@ -3070,13 +3070,13 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 // CONFIG — preencha após criar os serviços
 // ══════════════════════════════════════════════
 const VERCEL_URL = 'https://winesgallery-github-io.vercel.app';
-// Sessão: token assinado emitido pelo servidor (/api/login). Fica só em memória (some ao recarregar a página).
+// Sessão: token assinado emitido pelo servidor (/api/db, method:'login'). Fica só em memória (some ao recarregar a página).
 let WG_TOKEN = null;
 (function(){
   const _fetch = window.fetch.bind(window);
   window.fetch = function(url, opts){
     try{
-      if(WG_TOKEN && typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 && url.indexOf('/api/login')<0){
+      if(WG_TOKEN && typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 ){
         opts = Object.assign({}, opts, { headers: Object.assign({}, opts && opts.headers, { Authorization: 'Bearer '+WG_TOKEN }) });
       }
     }catch(e){}
@@ -6263,8 +6263,8 @@ async function doLogin(){
   if(btnLogin){btnLogin.disabled=true;btnLogin.textContent='Entrando...';}
   let found=null, viaDb=false;
   try{
-    // 1) Login validado no servidor (senha nunca é comparada no navegador)
-    const lr=await fetch(VERCEL_URL+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:u,senha:p})});
+    // 1) Login validado no servidor (/api/db com method:'login') (senha nunca é comparada no navegador)
+    const lr=await fetch(VERCEL_URL+'/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'login',usuario:u,senha:p})});
     if(lr.status===401||lr.status===429){
       found=null; // usuário/senha inválidos ou muitas tentativas
     }else if(lr.ok){

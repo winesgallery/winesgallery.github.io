@@ -6,11 +6,14 @@
 // - order: string (ex: 'created_at.desc')
 // - onConflict: string de coluna(s) para upsert (ex: 'usuario')
 //
+// Também atende { method:'login', usuario, senha } -> api/_login.js
+//
 // Segurança (ver api/_auth.js):
 //  - validação de entrada SEMPRE ativa (nome de tabela/coluna, select, order);
 //  - exige sessão, lista de tabelas, perfis e filtros obrigatórios em update/delete
 //    quando AUTH_ENFORCE=1; sem ela roda em modo relatório (só registra "[auth-report-only]").
 import { applyCors, requireAuth, enforcing, hashPassword, isHashed } from './_auth.js';
+import { handleLogin } from './_login.js';
 
 // Tabelas que o app realmente usa. Fora daqui (ex.: bling_tokens, backups) = negado.
 const ALLOWED = new Set(`users clientes pedidos auditoria regras_comissao regras_comissao_cascata comissoes
@@ -55,6 +58,9 @@ const semSenha = (rows) => (Array.isArray(rows) ? rows : [rows]).forEach((r) => 
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Login: POST /api/db { method:'login', usuario, senha } (não cria função nova — limite de 12 no plano Hobby)
+  if (req.body && req.body.method === 'login') return handleLogin(req, res);
 
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
