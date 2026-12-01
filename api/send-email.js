@@ -1,11 +1,11 @@
+import { applyCors, requireAuth } from './_auth.js';
 // api/send-email.js — Envia email com PDF do pedido via Resend
 // Body: { para, cc, subject, body, pdfBase64, pdfFileName }
  
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
  
   const RESEND_KEY = process.env.RESEND_API_KEY;

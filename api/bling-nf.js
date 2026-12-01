@@ -1,13 +1,13 @@
+import { applyCors, requireAuth } from './_auth.js';
 // api/bling-nf.js
 // Busca no Bling as notas fiscais dos pedidos que ainda estão "aguardando NF" e grava em pedido_fluxo.
 // POST (ou GET, para uso em cron) sem corpo: verifica até 12 pedidos pendentes, os verificados há mais tempo primeiro.
 // Pedidos com NF informada à mão (nf_manual = true) nunca são tocados.
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res, 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
 
   const SB = process.env.SUPABASE_URL;
   const KEY = process.env.SUPABASE_SERVICE_KEY;

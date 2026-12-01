@@ -1,11 +1,11 @@
+import { applyCors, requireAuth } from './_auth.js';
 // api/bling.js — Proxy Vercel para Bling API v3 (com OAuth2 + retry automático)
  
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyCors(req, res, 'GET, POST, PUT, DELETE, OPTIONS');
  
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
  
   const SUPABASE_URL  = process.env.SUPABASE_URL;
   const SUPABASE_KEY  = process.env.SUPABASE_SERVICE_KEY;
