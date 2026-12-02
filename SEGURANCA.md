@@ -24,6 +24,6 @@
 
 ## Pendências
 - Trocar as senhas dos usuários que estavam em `defaultUsers` (ficaram no histórico do Git, que é público).
-- Remover as policies `allow_all` do Supabase (tabelas `users`, `bling_tokens` etc.) depois de confirmar que nada usa a chave pública.
+- (feito em 01/12/2026) Policies `allow_all` do Supabase removidas — ver `supabase/migrations/`.
 - Refinar permissões por perfil/tabela (hoje: `rh_*` só admin; `users` e `user_permissions` escrita só admin).
 - `js/*.js` parecem cópias antigas não carregadas pelo `index.html`.
