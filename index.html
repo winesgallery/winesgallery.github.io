@@ -6590,6 +6590,8 @@ async function doLogin(){
   }
   if(btnLogin){btnLogin.disabled=false;btnLogin.textContent='Entrar';}
   if(!found){document.getElementById('lerr').style.display='block';return;}
+  // O login no servidor não devolve a categoria (Gerente Adm, Financeiro, Logística): completa a partir do cadastro
+  if(!found.categoria){ const me=(usersCache||[]).find(x=>x.user===found.user); if(me){ found.categoria=me.categoria||null; if(!found.email) found.email=me.email||''; } }
   CU=found;
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='block';
