@@ -11764,14 +11764,16 @@ const LC_CAMPOS=['tipo','origem','origem_ref','pedido_id','parcela','descricao',
 function lcIgual(a,b){
   return LC_CAMPOS.every(k=>{ let x=a[k], y=b[k]; if(k==='valor'||k==='valor_pago'){ return (x==null?null:Math.round(Number(x)*100))===(y==null?null:Math.round(Number(y)*100)); } if(k.startsWith('data_')){ x=lcData10(x); y=lcData10(y); } return (x==null||x==='')?(y==null||y===''):String(x)===String(y); });
 }
+// PostgREST recusa (400) lote cujas linhas têm campos diferentes: uniformiza as chaves
+function lcUniforme(arr){ const ks=new Set(); arr.forEach(o=>Object.keys(o).forEach(k=>ks.add(k))); return arr.map(o=>{ const r={}; ks.forEach(k=>{ r[k]=(o[k]===undefined?null:o[k]); }); return r; }); }
 // Sincroniza a base com as fontes (idempotente: só grava o que mudou)
 async function lcSincronizar(){
   const agora=new Date().toISOString();
   const atuais=new Map(lcTodos.map(x=>[x.id,x]));
   const des=lcDesejados(); const ids=new Set(des.map(x=>x.id));
   const mudar=[];
-  des.forEach(n=>{ const o=atuais.get(n.id); if(!o||!lcIgual(o,n)||o.excluido){ mudar.push(Object.assign({},n,{excluido:false,atualizado_por:CU.user,atualizado_em:agora},o?{}:{criado_por:CU.user})); } });
-  for(let i=0;i<mudar.length;i+=100){ await dbCall('upsert','lancamentos',{data:mudar.slice(i,i+100),onConflict:'id'}); }
+  des.forEach(n=>{ const o=atuais.get(n.id); if(!o||!lcIgual(o,n)||o.excluido){ mudar.push(Object.assign({},n,{excluido:false,atualizado_por:CU.user,atualizado_em:agora,criado_por:o?(o.criado_por||null):CU.user})); } });
+  for(let i=0;i<mudar.length;i+=100){ await dbCall('upsert','lancamentos',{data:lcUniforme(mudar.slice(i,i+100)),onConflict:'id'}); }
   // fontes que deixaram de existir (pedido cancelado, despesa excluída) saem da base
   const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:'))&&!ids.has(x.id));
   for(const o of orfaos){ await dbCall('update','lancamentos',{data:{excluido:true,atualizado_por:CU.user,atualizado_em:agora},filters:{id:o.id}}); }
@@ -11801,7 +11803,7 @@ async function lcRegistrarSobrasC6(sobras,arquivo){
       categoria:null,canal:null,data_competencia:r.venc,conta:'C6',a_classificar:true,c6_chave:chave,criado_por:CU.user,atualizado_por:CU.user,atualizado_em:agora},campos));
     res.novas++; if(pago) res.pagas++;
   }
-  for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:novos.slice(i,i+100)}); }
+  for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:lcUniforme(novos.slice(i,i+100))}); }
   return res;
 }
 function lcInitSelects(){
@@ -12018,7 +12020,7 @@ async function lcProcessarExtrato(linhas,arquivo){
       novos.push(Object.assign(row,{excluido:false,conciliado:false,a_classificar:ac})); res.novas++; if(ac) res.aClassificar++;
     }
   });
-  for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:novos.slice(i,i+100)}); }
+  for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:lcUniforme(novos.slice(i,i+100))}); }
   for(const u of upd){ await dbCall('update','lancamentos',{data:{conciliado:true,conciliado_ref:u.ref,atualizado_por:CU.user,atualizado_em:agora},filters:{id:u.id}}); }
   return res;
 }
