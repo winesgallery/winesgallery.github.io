@@ -1,8 +1,13 @@
 import { applyCors, requireAuth } from './_auth.js';
+import { handlerAnexos } from './_send-email-anexos.js';
 // api/send-email.js — Envia email com PDF do pedido via Resend
 // Body: { para, cc, subject, body, pdfBase64, pdfFileName }
- 
+
+// Também atende /api/send-email-anexos (reescrito em vercel.json para ?modo=anexos) — assim liberamos uma função na Vercel.
+export const config = { maxDuration: 60 };
+
 export default async function handler(req, res) {
+  if (req.query && req.query.modo === 'anexos') return handlerAnexos(req, res);
   applyCors(req, res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (!requireAuth(req, res)) return;

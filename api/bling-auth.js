@@ -2,7 +2,11 @@
 // Troca o "code" por access_token + refresh_token e salva no Supabase
 // Acesse este endpoint visitando o link de autorização do Bling
 
+import { handlerConnect } from './_bling-connect.js';
+
+// Também atende /api/bling-connect (reescrito em vercel.json para ?acao=connect) — assim liberamos uma função na Vercel.
 export default async function handler(req, res) {
+  if (req.query && req.query.acao === 'connect') return handlerConnect(req, res);
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
   const CLIENT_ID = process.env.BLING_CLIENT_ID;

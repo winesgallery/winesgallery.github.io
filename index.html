@@ -425,32 +425,39 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div class="ni" id="nav-docs-vendedor" onclick="showPage('docs-vendedor')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>NF e boletos ao vendedor
       </div>
-      <div class="sb-sec" id="sb-fin" style="display:none;" data-key="financeiro">Financeiro</div>
-      <div class="ni" id="nav-fin-nf" onclick="showPage('fin-nf')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Notas Fiscais
-      </div>
-      <div class="ni" id="nav-fin-cobranca" onclick="showPage('fin-cobranca')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cobrança
-      </div>
-      <div class="ni" id="nav-fin-frete" onclick="showPage('fin-frete')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete a conciliar
-      </div>
-      <div class="ni" id="nav-fin-pagamentos" onclick="showPage('fin-pagamentos')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos C6
-      </div>
-      <div class="ni" id="nav-fin-lanc" onclick="showPage('fin-lanc')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos (base única) <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-receitas" onclick="showPage('fin-receitas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-despesas" onclick="showPage('fin-despesas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Despesas &amp; Custos <span class="rpill rp-a">ADM</span>
+            <div class="sb-sec" id="sb-fv" style="display:none;" data-key="fin-visao">Fin · Visão geral</div>
+      <div class="ni" id="nav-fin-hoje" onclick="showPage('fin-hoje')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
       </div>
       <div class="ni" id="nav-fin-dashboard" onclick="showPage('fin-dashboard')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 13v4M12 9v8M16 6v11"/></svg>Dashboard Financeiro <span class="rpill rp-a">ADM</span>
       </div>
-      <div class="sb-sec" id="sb-adm" style="display:none;" data-key="administracao">Administração</div>
+      <div class="ni" id="nav-fin-receitas" onclick="showPage('fin-receitas')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="sb-sec" id="sb-fr" style="display:none;" data-key="fin-receber">Fin · Receber</div>
+      <div class="ni" id="nav-fin-cobranca" onclick="showPage('fin-cobranca')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cobrança
+      </div>
+      <div class="sb-sec" id="sb-fp" style="display:none;" data-key="fin-pagar">Fin · Pagar</div>
+      <div class="ni" id="nav-fin-pagamentos" onclick="showPage('fin-pagamentos')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos C6
+      </div>
+      <div class="ni" id="nav-fin-despesas" onclick="showPage('fin-despesas')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Despesas &amp; Custos <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="ni" id="nav-fin-frete" onclick="showPage('fin-frete')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete a conciliar
+      </div>
+      <div class="sb-sec" id="sb-fb" style="display:none;" data-key="fin-banco">Fin · Banco</div>
+      <div class="ni" id="nav-fin-lanc" onclick="showPage('fin-lanc')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos (base única) <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="sb-sec" id="sb-ff" style="display:none;" data-key="fin-fiscal">Fin · Fiscal</div>
+      <div class="ni" id="nav-fin-nf" onclick="showPage('fin-nf')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Notas Fiscais
+      </div>
+<div class="sb-sec" id="sb-adm" style="display:none;" data-key="administracao">Administração</div>
       <div class="ni" id="nav-aprovacoes" onclick="showPage('aprovacoes')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Aprovações <span id="nav-aprov-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
       </div>
@@ -1597,6 +1604,15 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
         <button class="ctog" id="pg-tab-contas" onclick="pgTab('contas')">Contas a pagar</button>
       </div>
       <div id="pg-body"></div>
+    </div>
+
+    <div class="page" id="page-fin-hoje">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+        <div><div class="ptitle">Hoje <span class="rpill rp-a">ADM</span></div>
+        <div class="psub" id="fh-sub">Só o que precisa de decisão: atrasado, vencendo, a classificar e pagamentos para aprovar.</div></div>
+        <button class="bsm bsm-w" onclick="renderFinHoje()">↻ Atualizar</button>
+      </div>
+      <div id="fh-body"></div>
     </div>
 
     <div class="page" id="page-fin-lanc">
@@ -2871,6 +2887,17 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
                 <span style="font-size:11px;color:var(--txt-mid);">valor B2B</span>
               </div>
               <button class="bsm bsm-w" onclick="salvarAlcadas()">💾 Salvar</button>
+            </div>
+          </div>
+          <div class="fr">
+            <div class="fl">Alçada de pagamentos <span style="font-size:9px;color:var(--gold);">(Financeiro)</span></div>
+            <div class="fw" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:11px;color:var(--txt-mid);">Pagamentos a partir de R$</span>
+                <input class="fi" id="alcada-pag-valor" type="number" min="0" step="1" value="1" style="width:90px;font-size:12px;text-align:center;">
+                <span style="font-size:11px;color:var(--txt-mid);">precisam da sua aprovação (1 vez ao dia, na tela Hoje)</span>
+              </div>
+              <button class="bsm bsm-w" onclick="salvarAlcadaPag()">💾 Salvar</button>
             </div>
           </div>
         </div>
@@ -6469,6 +6496,7 @@ const MENUS_ADM=[
   {key:'plano-comercial-consolidado', label:'Plano Comercial B2B — Consolidado', defaultGerente:false},
   {key:'sync-bling',      label:'Sync Bling',             defaultGerente:false},
   {key:'retro-pipeline',  label:'Revisão Pipeline',       defaultGerente:false},
+  {key:'fin-hoje',        label:'Financeiro — Hoje',       defaultGerente:false},
   {key:'fin-nf',          label:'Financeiro — Notas Fiscais', defaultGerente:false},
   {key:'fin-cobranca',    label:'Financeiro — Cobrança',  defaultGerente:false},
   {key:'fin-frete',       label:'Financeiro — Frete a conciliar', defaultGerente:false},
@@ -6489,7 +6517,7 @@ let permissoesCache={};
 function menuPermitido(k){
   if(CU?.role==='admin')return true;
   const g=CU?.role==='gerente'||CU?.role==='coordenador';
-  if((k==='fin-nf'||k==='fin-cobranca'||k==='fin-frete'||k==='fin-pagamentos'||k==='fin-lanc')&&(ehGerAdm()||ehFin()))return true;
+  if((k==='fin-nf'||k==='fin-cobranca'||k==='fin-frete'||k==='fin-pagamentos'||k==='fin-lanc'||k==='fin-hoje')&&(ehGerAdm()||ehFin()))return true;
   if(k==='docs-vendedor'&&ehGerAdm())return true;
   if((k==='log-envios'||k==='log-dash')&&(ehGerAdm()||ehFin()||CU?.categoria==='log_analista'))return true;
   if(k==='estoque'&&podeLog())return true;
@@ -6510,11 +6538,12 @@ function aplicarMenusAdm(){
   if(ep) ep.style.display=isAdmin?'flex':'none';
   const sb=document.getElementById('sb-adm');
   if(sb) sb.style.display=(isAdmin||MENUS_ADM.some(m=>menuPermitido(m.key)))?'block':'none';
-  const sbf=document.getElementById('sb-fin');
   const sbl=document.getElementById('sb-log');
   if(sbl) sbl.style.display=(isAdmin||menuPermitido('log-envios')||menuPermitido('docs-vendedor'))?'block':'none';
-  const finKeys=['fin-nf','fin-cobranca','fin-frete','fin-pagamentos','fin-lanc','fin-receitas','fin-despesas','fin-dashboard'];
-  if(sbf) sbf.style.display=(isAdmin||finKeys.some(k=>menuPermitido(k)))?'block':'none';
+  // Financeiro em 5 grupos (Visão geral · Receber · Pagar · Banco · Fiscal): cada título aparece só se a pessoa vê algum item dele
+  [['sb-fv',['fin-hoje','fin-dashboard','fin-receitas']],['sb-fr',['fin-cobranca']],['sb-fp',['fin-pagamentos','fin-despesas','fin-frete']],['sb-fb',['fin-lanc']],['sb-ff',['fin-nf']]].forEach(([id,ks])=>{
+    const el=document.getElementById(id); if(el) el.style.display=(isAdmin||ks.some(k=>menuPermitido(k)))?'block':'none';
+  });
   const sbp=document.getElementById('sb-plan');
   const planKeys=['plan-home','plano-b2c-consolidado','plano-geral-consolidado','plano-comercial','plano-comercial-consolidado','metas-vendedor'];
   const planVisivel=isAdmin||planKeys.some(k=>menuPermitido(k));
@@ -7726,7 +7755,7 @@ function showPage(name){
   if(name==='docs-vendedor') { renderDocsVend(); }
   if(name==='aprovacoes'){ setAprovTab('amostras'); }
   if(name==='permissoes') renderPermissoes();
-  if(name==='users'){renderUsers();loadCfgFields();carregarAlcadasUI();}
+  if(name==='users'){renderUsers();loadCfgFields();carregarAlcadasUI();finCarregarAlcadaPag().then(()=>{const e=document.getElementById('alcada-pag-valor');if(e)e.value=FIN_ALCADA_PAG;});}
   if(name==='rotulos') renderRotulos();
   if(name==='comissoes') initComissoes();
   if(name==='bonificacao') initBonificacao();
@@ -7765,6 +7794,7 @@ function showPage(name){
   if(name==='plano-b2c-consolidado') renderPlanoB2cConsolidado();
   if(name==='metas-vendedor') renderMetasVendedor();
   if(name==='sync-bling') { carregarHistoricoSync(); carregarNFsImportadas(); }
+  if(name==='fin-hoje') renderFinHoje();
   if(name==='fin-lanc') renderFinLanc();
   if(name==='fin-receitas')  renderFinReceitas();
   if(name==='fin-despesas')  renderFinDespesas();
@@ -11857,6 +11887,114 @@ function lcInitSelects(){
   if(m&&!m.innerHTML) m.innerHTML='<option value="0">Todo o ano</option>'+MESES.map((n,i)=>'<option value="'+(i+1)+'"'+(i===new Date().getMonth()?' selected':'')+'>'+n+'</option>').join('');
   if(c&&!c.innerHTML){ const all=Object.assign({},LC_CAT_REC,LC_CAT_DESP); c.innerHTML='<option value="">Todas as categorias</option>'+Object.entries(all).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join(''); }
 }
+// ════════════════════════════════════════════════════════════
+// FINANCEIRO · HOJE — só o que precisa de decisão + aprovação diária de pagamentos
+// ════════════════════════════════════════════════════════════
+let FIN_ALCADA_PAG=1; // pagamentos a partir deste valor (R$) precisam de aprovação do admin, 1 vez ao dia
+async function finCarregarAlcadaPag(){
+  try{
+    const r=await dbCall('select','config_sistema',{select:'*',filters:{chave:'alcada_pagamentos'}});
+    if(r&&r[0]&&r[0].valor){ const v=JSON.parse(r[0].valor); const n=parseFloat(v.valor); if(!isNaN(n)&&n>=0) FIN_ALCADA_PAG=n; }
+  }catch(e){}
+}
+async function salvarAlcadaPag(){
+  const n=parseFloat(document.getElementById('alcada-pag-valor')?.value);
+  if(isNaN(n)||n<0){ showToast('Informe um valor válido (0 ou mais).'); return; }
+  try{
+    await dbCall('upsert','config_sistema',{data:{chave:'alcada_pagamentos',valor:JSON.stringify({valor:n,frequencia:'diaria'}),updated_at:new Date().toISOString()},onConflict:'chave'});
+    FIN_ALCADA_PAG=n; showToast('Alçada de pagamentos salva!',true);
+    audit('editar','Alçada de pagamentos: a partir de R$'+n+' precisa de aprovação do admin (1 vez ao dia)','financeiro');
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+async function finCarregarAprovDia(d){
+  try{ const r=await dbCall('select','config_sistema',{select:'*',filters:{chave:'aprov_pag_'+d}}); if(r&&r[0]&&r[0].valor){ const v=JSON.parse(r[0].valor); if(v&&Array.isArray(v.itens)) return v; } }catch(e){}
+  return {itens:[]};
+}
+function finHojeIr(pag,tab){ if(tab) lcTab=tab; showPage(pag); }
+function finHojeCard(n,l,cor,sub,click){
+  return '<div class="dc" style="cursor:'+(click?'pointer':'default')+';" '+(click?'onclick="'+click+'"':'')+'><span class="dc-n" style="color:'+cor+';font-size:20px;">'+n+'</span><div class="dc-l">'+l+'</div>'+(sub?'<div style="font-size:9px;color:var(--txt-mid);">'+sub+'</div>':'')+'</div>';
+}
+function finHojeTabela(arr,tit,vazio,comDias){
+  const lin=arr.map(x=>{
+    const v=lcData10(x.data_vencimento); const dias=v?Math.round((new Date(chIso(new Date())+'T12:00:00')-new Date(v+'T12:00:00'))/86400000):0;
+    return '<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;white-space:nowrap;">'+(v?chBR(v):'—')+(comDias&&dias>0?' <span style="font-size:10px;color:var(--red);">('+dias+'d)</span>':'')+'</td>'+
+      '<td style="padding:6px;"><strong>'+nfEsc(x.contraparte||x.descricao||'—')+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(x.descricao||'')+'</span></td>'+
+      '<td style="padding:6px;font-size:10px;font-weight:bold;color:'+(x.tipo==='receita'?'#1F5C2E':'#8A2A22')+';">'+(x.tipo==='receita'?'▲ Receber':'▼ Pagar')+'</td>'+
+      '<td style="padding:6px;text-align:right;white-space:nowrap;">'+fmtBRL(lcValorEf(x))+'</td></tr>';
+  }).join('');
+  return '<div style="margin-bottom:14px;"><div style="font-size:11px;font-weight:bold;color:var(--wine);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">'+tit+'</div>'+
+    (lin?'<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><tbody>'+lin+'</tbody></table></div>':'<div style="font-size:12px;color:var(--txt-mid);padding:8px 2px;">'+vazio+'</div>')+'</div>';
+}
+async function renderFinHoje(){
+  const el=document.getElementById('fh-body'); if(!el) return;
+  el.innerHTML='<div style="font-size:12px;color:var(--txt-mid);padding:14px;">Carregando…</div>';
+  const hoje=chIso(new Date());
+  try{ await Promise.all([lcCarregar(),finCarregarAlcadaPag()]); }
+  catch(e){ el.innerHTML='<div style="color:var(--red);font-size:12px;padding:14px;">Erro ao carregar: '+nfEsc(e.message)+'</div>'; return; }
+  const ap=await finCarregarAprovDia(hoje);
+  const L=(lcCache||[]).filter(x=>x.status!=='cancelado'&&x.status!=='pago');
+  const d7=new Date(); d7.setDate(d7.getDate()+7); const lim7=chIso(d7);
+  const d1=new Date(); d1.setDate(d1.getDate()+1); const lim1=chIso(d1);
+  const soma=a=>a.reduce((t,x)=>t+lcValorEf(x),0);
+  const venc=x=>lcData10(x.data_vencimento)||'';
+  const recAtr=L.filter(x=>x.tipo==='receita'&&lcStatusEf(x)==='atrasado').sort((a,b)=>lcValorEf(b)-lcValorEf(a));
+  const desAtr=L.filter(x=>x.tipo==='despesa'&&lcStatusEf(x)==='atrasado').sort((a,b)=>lcValorEf(b)-lcValorEf(a));
+  const recSem=L.filter(x=>x.tipo==='receita'&&venc(x)>=hoje&&venc(x)<=lim7);
+  const desSem=L.filter(x=>x.tipo==='despesa'&&venc(x)>=hoje&&venc(x)<=lim7);
+  const cls=(lcCache||[]).filter(x=>x.a_classificar&&x.status!=='cancelado');
+  const venceLog=L.filter(x=>venc(x)>=hoje&&venc(x)<=lim7).sort((a,b)=>venc(a).localeCompare(venc(b)));
+  // pagamentos que precisam de aprovação hoje: despesas previstas vencidas ou que vencem até amanhã, a partir da alçada
+  const pend=L.filter(x=>x.tipo==='despesa'&&x.status==='previsto'&&venc(x)&&venc(x)<=lim1&&lcValorEf(x)>=FIN_ALCADA_PAG).sort((a,b)=>venc(a).localeCompare(venc(b)));
+  const aprovados=new Set((ap.itens||[]).map(i=>i.id));
+  const aguard=pend.filter(x=>!aprovados.has(x.id));
+  const ehAdmin=CU?.role==='admin';
+  const cards='<div class="dash-grid" style="margin-bottom:14px;">'+
+    finHojeCard(fmtBRL(soma(recAtr)),'RECEITAS EM ATRASO','var(--red)',recAtr.length+' título(s)',"finHojeIr('fin-lanc','conciliar')")+
+    finHojeCard(fmtBRL(soma(desAtr)),'DESPESAS EM ATRASO','var(--red)',desAtr.length+' lançamento(s)',"finHojeIr('fin-lanc','despesas')")+
+    finHojeCard(fmtBRL(soma(recSem)),'A RECEBER EM 7 DIAS','var(--green)',recSem.length+' título(s)',"finHojeIr('fin-lanc','receitas')")+
+    finHojeCard(fmtBRL(soma(desSem)),'A PAGAR EM 7 DIAS','var(--red)',desSem.length+' lançamento(s)',"finHojeIr('fin-lanc','despesas')")+
+    finHojeCard(String(cls.length),'A CLASSIFICAR','#7A5200',fmtBRL(soma(cls))+' no extrato',"finHojeIr('fin-lanc','classificar')")+
+    finHojeCard(String(aguard.length),'PAGAMENTOS PARA APROVAR','var(--wine)',aguard.length?fmtBRL(soma(aguard)):'nada pendente hoje')+'</div>';
+  // bloco de aprovação diária
+  const dBR=chBR(hoje);
+  const linhasAp=pend.map(x=>{
+    const ok=aprovados.has(x.id); const v=venc(x);
+    return '<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;width:26px;">'+(ok||!ehAdmin?'':'<input type="checkbox" class="fh-chk" data-id="'+nfEsc(x.id)+'" checked>')+'</td>'+
+      '<td style="padding:6px;white-space:nowrap;">'+chBR(v)+(v<hoje?' <span style="font-size:10px;color:var(--red);">(atrasado)</span>':'')+'</td>'+
+      '<td style="padding:6px;"><strong>'+nfEsc(x.contraparte||x.descricao||'—')+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(x.descricao||'')+'</span></td>'+
+      '<td style="padding:6px;text-align:right;white-space:nowrap;">'+fmtBRL(lcValorEf(x))+'</td>'+
+      '<td style="padding:6px;">'+(ok?'<span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:#E3F1E6;color:#1F5C2E;">Aprovado</span>':'<span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:#FFF1D0;color:#7A5200;">Aguardando</span>')+'</td></tr>';
+  }).join('');
+  const quemAprov=(ap.itens||[]).length&&ap.nome?'<div style="font-size:10px;color:var(--txt-mid);margin-top:6px;">Última aprovação do dia: '+nfEsc(ap.nome)+' às '+nfEsc(String(ap.em||'').slice(11,16))+' (UTC).</div>':'';
+  const blocoAp='<div style="background:var(--cream);border-radius:12px;padding:14px;margin-bottom:14px;">'+
+    '<div style="font-size:11px;font-weight:bold;color:var(--wine);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;">Aprovação de pagamentos — '+dBR+'</div>'+
+    '<div style="font-size:11px;color:var(--txt-mid);margin-bottom:10px;">Regra atual: pagamentos a partir de <b>'+fmtBRL(FIN_ALCADA_PAG)+'</b> precisam da aprovação do administrador, uma vez ao dia. Aqui entram as despesas previstas que vencem até amanhã ou já venceram. A aprovação libera o pagamento; o pagamento em si continua sendo feito no C6.</div>'+
+    (linhasAp?'<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><tbody>'+linhasAp+'</tbody></table></div>':'<div style="font-size:12px;color:var(--txt-mid);">Nenhum pagamento a aprovar hoje.</div>')+
+    (ehAdmin&&aguard.length?'<div style="margin-top:10px;"><button class="btn-wine" onclick="finHojeAprovar()">✔ Aprovar selecionados</button></div>':'')+
+    (!ehAdmin&&aguard.length?'<div style="font-size:11px;color:var(--txt-mid);margin-top:8px;">Aguardando a aprovação do administrador.</div>':'')+quemAprov+'</div>';
+  el.innerHTML=cards+blocoAp+
+    finHojeTabela(recAtr.slice(0,8),'Receitas em atraso — maiores valores','Nenhuma receita em atraso. 🎉',true)+
+    finHojeTabela(venceLog.slice(0,10),'Vencendo nos próximos 7 dias','Nada vence nos próximos 7 dias.',false);
+  const bd=document.getElementById('nav-fin-hoje-badge'); if(bd){ bd.textContent=aguard.length; bd.style.display=(ehAdmin&&aguard.length)?'inline-block':'none'; }
+}
+async function finHojeAprovar(){
+  if(CU?.role!=='admin'){ showToast('Só o administrador aprova pagamentos.'); return; }
+  const ids=[...document.querySelectorAll('.fh-chk:checked')].map(c=>c.dataset.id);
+  if(!ids.length){ showToast('Marque ao menos um pagamento.'); return; }
+  const hoje=chIso(new Date());
+  try{
+    const atual=await finCarregarAprovDia(hoje);
+    const mapa=new Map((atual.itens||[]).map(i=>[i.id,i]));
+    let total=0;
+    ids.forEach(id=>{ const x=(lcCache||[]).find(y=>y.id===id); if(!x) return; const v=lcValorEf(x); total+=v; mapa.set(id,{id,valor:v,quem:x.contraparte||x.descricao||''}); });
+    const reg={por:CU.user,nome:CU.name||CU.user,em:new Date().toISOString(),itens:[...mapa.values()]};
+    await dbCall('upsert','config_sistema',{data:{chave:'aprov_pag_'+hoje,valor:JSON.stringify(reg),updated_at:new Date().toISOString()},onConflict:'chave'});
+    try{ audit('aprovar','Pagamentos aprovados para '+chBR(hoje)+': '+ids.length+' item(ns), '+fmtBRL(total),'financeiro'); }catch(e){}
+    showToast('Pagamentos aprovados: '+ids.length,true);
+    renderFinHoje();
+  }catch(e){ showToast('Erro ao aprovar: '+e.message); }
+}
+
 async function renderFinLanc(){
   const el=document.getElementById('lc-body'); if(!el) return;
   lcInitSelects();
