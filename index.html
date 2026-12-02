@@ -11911,7 +11911,9 @@ function lcDesenhar(){
   if(lcTab==='conciliar'){ body.innerHTML=aviso+lcConciliarHtml(); return; }
   if(lcTab==='classificar'){
     const C=(lcCache||[]).filter(x=>x.a_classificar&&x.status!=='cancelado');
-    body.innerHTML=aviso+(C.length?'<div style="font-size:12px;margin-bottom:8px;">Lançamentos que entraram pelo C6 e ainda precisam de categoria e canal. Clique em <b>Classificar</b>.</div>'+tabela(C,true):'<div class="empty"><p>Nada a classificar. 🎉</p></div>');
+    if(!C.length){ body.innerHTML=aviso+'<div class="empty"><p>Nada a classificar. 🎉</p></div>'; return; }
+    body.innerHTML=aviso+lcGruposHtml(C)+'<details style="margin-top:14px;"><summary style="cursor:pointer;font-size:12px;color:var(--txt-mid);">Ver linha a linha ('+C.length+')</summary><div style="margin-top:8px;">'+tabela(C,true)+'</div></details>';
+    lcRegrasCarregar().then(()=>{ if(lcTab==='classificar'){ const el=document.getElementById('lc-grp-wrap'); if(el) el.outerHTML=lcGruposHtml(C,true); } });
     return;
   }
   if(lcTab==='fluxo'){
@@ -11925,6 +11927,74 @@ function lcDesenhar(){
   }
   const vis=lcTab==='receitas'?P.filter(x=>x.tipo==='receita'):lcTab==='despesas'?P.filter(x=>x.tipo==='despesa'):P;
   body.innerHTML=aviso+kpis+(vis.length?tabela(vis,true):'<div class="empty"><p>Nenhum lançamento neste filtro.</p></div>');
+}
+// ── Classificação em grupo (fase 4C): agrupa por favorecido, sugere categoria e só grava quando o usuário confirma ──
+let lcRegras={}, _lcRegrasOk=false;
+async function lcRegrasCarregar(){
+  if(_lcRegrasOk) return;
+  try{ const r=(await dbCall('select','lancamentos_regras',{select:'*'}))||[]; lcRegras={}; r.forEach(x=>{ lcRegras[x.tipo+'|'+x.chave]=x; }); _lcRegrasOk=true; }catch(e){ lcRegras={}; }
+}
+function lcChave(x){ return String(x.contraparte||x.descricao||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim().slice(0,30); }
+const LC_REGRAS_PADRAO=[
+  {t:'receita',re:/GUSTAVO PIUBELLI|BILUCA/,cat:'aporte',why:'Pix do sócio'},
+  {t:'receita',re:/PAYGO|CRED LOJ/,cat:'vendas',canal:'b2c',why:'cartão (PayGo)'},
+  {t:'despesa',re:/COWORKING/,cat:'custo_fixo',why:'coworking'},
+  {t:'despesa',re:/ATIVA|GRUPO ATIVA/,cat:'logistica',why:'Grupo Ativa (importação/logística)'},
+  {t:'despesa',re:/HEB TRANSPORTES|TRANSPORTE/,cat:'frete',why:'transporte'},
+  {t:'despesa',re:/VENDA MAIS VINHO|WINELAB/,cat:'compra',why:'fornecedor de vinho'},
+  {t:'despesa',re:/IRKOMPACTA|AIYRA/,cat:'pessoal',why:'contabilidade / serviços'},
+  {t:'despesa',re:/LWSA|CIRUX|CLIENTBASE|R2WEB/,cat:'custo_fixo',why:'software / hospedagem'},
+  {t:'despesa',re:/TARIFA|IOF/,cat:'tarifa',why:'tarifa bancária'}
+];
+function lcSugestao(x){
+  const ch=lcChave(x), r=lcRegras[x.tipo+'|'+ch];
+  if(r) return {cat:r.categoria,canal:r.canal||'',why:'regra salva'};
+  const txt=ch+' '+String(x.descricao||'').toUpperCase();
+  const p=LC_REGRAS_PADRAO.find(y=>y.t===x.tipo&&y.re.test(txt));
+  if(p) return {cat:p.cat,canal:p.canal||'',why:p.why};
+  return null;
+}
+function lcGruposHtml(C,semAviso){
+  const G={}; C.forEach(x=>{ const k=x.tipo+'|'+lcChave(x); (G[k]=G[k]||{k,tipo:x.tipo,nome:x.contraparte||x.descricao||'—',itens:[]}).itens.push(x); });
+  const L=Object.values(G).map(g=>Object.assign(g,{total:g.itens.reduce((s,x)=>s+lcValorEf(x),0),sug:lcSugestao(g.itens[0])})).sort((a,b)=>b.total-a.total);
+  window._lcGrp=L;
+  const opt=(t,sel)=>'<option value="">— escolha —</option>'+Object.entries(t==='receita'?LC_CAT_REC:LC_CAT_DESP).map(([k,v])=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+v+'</option>').join('');
+  const nSug=L.filter(g=>g.sug).length, totR=L.filter(g=>g.tipo==='receita').reduce((s,g)=>s+g.total,0), totD=L.filter(g=>g.tipo==='despesa').reduce((s,g)=>s+g.total,0);
+  const rows=L.map((g,i)=>'<tr style="border-top:1px solid var(--stripe);vertical-align:top;"><td style="padding:6px;"><strong>'+nfEsc(g.nome)+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+g.itens.length+' lançamento(s)'+(g.sug?' · sugestão: '+nfEsc(g.sug.why):' · sem sugestão')+'</span></td>'+
+    '<td style="padding:6px;white-space:nowrap;color:'+(g.tipo==='receita'?'#1F5C2E':'#8A2A22')+';">'+(g.tipo==='receita'?'▲ Receita':'▼ Despesa')+'</td>'+
+    '<td style="padding:6px;text-align:right;white-space:nowrap;">'+fmtBRL(g.total)+'</td>'+
+    '<td style="padding:6px;"><select id="lc-g-cat-'+i+'" style="font-size:11px;max-width:210px;">'+opt(g.tipo,g.sug&&g.sug.cat)+'</select></td>'+
+    '<td style="padding:6px;"><select id="lc-g-can-'+i+'" style="font-size:11px;"><option value="">Sem canal</option><option value="b2b"'+(g.sug&&g.sug.canal==='b2b'?' selected':'')+'>B2B</option><option value="b2c"'+(g.sug&&g.sug.canal==='b2c'?' selected':'')+'>B2C</option></select></td>'+
+    '<td style="padding:6px;"><button class="bsm bsm-w" onclick="lcGrpClassificar('+i+')">Aplicar</button></td></tr>').join('');
+  return '<div id="lc-grp-wrap"><div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+C.length+' lançamento(s) em '+L.length+' grupo(s)</b> — receitas '+fmtBRL(totR)+' · despesas '+fmtBRL(totD)+'. Agrupei por favorecido: escolha a categoria e clique em <b>Aplicar</b> para classificar o grupo todo (a escolha vira regra para os próximos). '+nSug+' grupo(s) já têm sugestão.<br>'+
+    '<span style="color:#7A5200;">Atenção: pagamento de cliente que é parcela de pedido deve ser conciliado na aba <b>Conciliar atrasados</b>, não classificado como venda. Pagamentos a comissionados (ex.: Wellington) podem já constar nas comissões: não classifique como “Comissão paga” sem conferir.</span></div>'+
+    '<div style="margin-bottom:8px;"><button class="btn-grn" style="padding:7px 14px;" onclick="lcGrpTodasSugestoes()">✔ Aplicar todas as sugestões ('+nSug+' grupos)</button></div>'+
+    '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:820px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Favorecido / cliente</th><th style="padding:6px;">Tipo</th><th style="padding:6px;text-align:right;">Total</th><th style="padding:6px;">Categoria</th><th style="padding:6px;">Canal</th><th style="padding:6px;"></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+async function lcGrpGravar(g,cat,canal){
+  const agora=new Date().toISOString();
+  for(const x of g.itens){ await dbCall('update','lancamentos',{data:{categoria:cat,canal:canal||null,a_classificar:false,atualizado_por:CU.user,atualizado_em:agora},filters:{id:x.id}}); }
+  const ch=lcChave(g.itens[0]);
+  if(ch){ try{ await dbCall('upsert','lancamentos_regras',{data:{chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null,criado_por:CU.user},onConflict:'chave,tipo'}); lcRegras[g.tipo+'|'+ch]={chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null}; }catch(e){ console.warn('regra não salva:',e.message); } }
+}
+async function lcGrpClassificar(i){
+  const g=(window._lcGrp||[])[i]; if(!g) return;
+  const cat=document.getElementById('lc-g-cat-'+i).value, canal=document.getElementById('lc-g-can-'+i).value;
+  if(!cat){ showToast('Escolha a categoria do grupo'); return; }
+  if(!confirm('Classificar '+g.itens.length+' lançamento(s) de “'+g.nome+'” ('+fmtBRL(g.total)+') como '+lcCatNome(cat)+'?')) return;
+  try{ await lcGrpGravar(g,cat,canal); try{ audit('editar','Classificação em grupo: '+g.nome+' → '+cat,'financeiro'); }catch(e){} await lcCarregar(); lcDesenhar(); showToast('Grupo classificado',true); }
+  catch(e){ showToast('Erro: '+e.message); }
+}
+async function lcGrpTodasSugestoes(){
+  const L=(window._lcGrp||[]).map((g,i)=>({g,i})).filter(o=>{ const c=document.getElementById('lc-g-cat-'+o.i); return o.g.sug&&c&&c.value; });
+  if(!L.length){ showToast('Nenhum grupo com categoria escolhida'); return; }
+  const tot=L.reduce((s,o)=>s+o.g.total,0), n=L.reduce((s,o)=>s+o.g.itens.length,0);
+  if(!confirm('Classificar '+n+' lançamento(s) em '+L.length+' grupo(s) ('+fmtBRL(tot)+') com as categorias que estão marcadas na tela?\n\nConfira antes a lista: depois de aplicar, só dá para mudar pelo botão Editar de cada linha.')) return;
+  try{
+    for(const o of L){ await lcGrpGravar(o.g,document.getElementById('lc-g-cat-'+o.i).value,document.getElementById('lc-g-can-'+o.i).value); }
+    try{ audit('editar','Classificação em grupo: '+L.length+' grupos ('+n+' lançamentos)','financeiro'); }catch(e){}
+    await lcCarregar(); lcDesenhar(); showToast(n+' lançamento(s) classificado(s)',true);
+  }catch(e){ showToast('Erro: '+e.message); }
 }
 function lcClassTipo(){
   const t=document.getElementById('lc-c-tipo').value, sel=document.getElementById('lc-c-cat'), cur=sel.value;
