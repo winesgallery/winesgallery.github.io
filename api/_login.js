@@ -77,6 +77,7 @@ export async function handleLogin(req, res) {
     };
     return res.status(200).json({ token: signToken(user), user });
   } catch (err) {
+    console.error('[login-erro]', err && err.message);
     return res.status(500).json({ error: 'Login indisponível: ' + err.message });
   }
 }
