@@ -13,7 +13,9 @@
 | `SESSION_SECRET` | **Obrigatória.** Texto aleatório com 32+ caracteres. |
 | `AUTH_ENFORCE` | `1` liga o bloqueio. Sem ela, **modo relatório**: nada é bloqueado, só registrado nos logs como `[auth-report-only]`. |
 | `ALLOWED_ORIGINS` | Opcional. Origens extras permitidas no CORS, separadas por vírgula. |
-| `ANTHROPIC_API_KEY` | Necessária para `extract-receipt` (hoje ausente). |
+| `ANTHROPIC_API_KEY` | Necessária para `extract-receipt` (leitura de comprovante e sugestão de categoria por IA). Confirmar na Vercel que está cadastrada. |
+
+> Situação em 01/12/2026: `AUTH_ENFORCE=1` está ligado (bloqueio ativo).
 
 ## Como ligar (sem derrubar o sistema)
 1. Faça o merge deste PR. Sem `SESSION_SECRET` nada muda: o login cai no fluxo antigo.

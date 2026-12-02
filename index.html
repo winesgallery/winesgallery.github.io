@@ -4616,7 +4616,7 @@ async function pgMarcarPagas(){
   if(!confirm(`Marcar ${sel.length} despesa(s) como pagas em ${pgDataBR(dt)} (total ${fmtBRL(pgSelTotal())})?\nFaça isso depois de enviar o arquivo ao C6.`)) return;
   try{
     for(const d of sel) await dbCall('update','financeiro_despesas',{data:{status:'pago',data_pagamento:dt,updated_at:new Date().toISOString()},filters:{id:d.id}});
-    _pgSel=new Set(); showToast(sel.length+' despesa(s) marcadas como pagas',true); await renderFinPagamentos();
+    _pgSel=new Set(); showToast(sel.length+' despesa(s) marcadas como pagas',true); await renderFinPagamentos(); lcSyncBg();
   }catch(e){ showToast('Erro: '+e.message); }
 }
 
@@ -7459,6 +7459,7 @@ async function rhUpsertDespesaFolha(c,k,ano,mes,comTotal,pago,dataPag){
   if(pago) row.data_pagamento=dataPag||rhISO(pg);
   await dbCall('upsert','financeiro_despesas',{data:row,onConflict:'id'});
   await dbCall('upsert','rh_folha_lancamentos',{data:{id:c.id+'|'+mesRef,colaborador_id:c.id,mes_referencia:mesRef+'-01',fixo:k.fixo,ajuda_custo:k.ajuda,beneficios:k.beneficios,encargos:k.encargos,total:k.total,despesa_id:id,lancado_por:CU.user},onConflict:'id'});
+  lcSyncBg();
 }
 async function rhEnviarHolerite(id,silencioso){
   const c=rhCache.find(x=>x.id===id); if(!c) return false;
@@ -11726,6 +11727,10 @@ async function lcGarantir(forcar){
   try{ await lcCarregarBases(true); await lcCarregar(); await lcSincronizar(); await lcCarregar(); _lcSyncTs=Date.now(); }
   catch(e){ console.warn('lcGarantir:',e.message); try{ await lcCarregar(); }catch(_){} }
 }
+// Fase 4E: depois de gravar despesa/folha, a base única é atualizada na hora (sem esperar abrir a tela)
+function lcSyncBg(){
+  try{ if(!podeNF()||!(pedidosCache||[]).length) return; _lcSyncTs=0; lcGarantir(true).catch(()=>{}); }catch(e){}
+}
 // Monta o que a base deve conter a partir das fontes atuais (pedidos, receitas manuais, despesas)
 function lcDesejados(){
   const out=[]; const ant=new Map((lcTodos||[]).map(x=>[x.id,x]));
@@ -12015,8 +12020,24 @@ function lcGruposHtml(C,semAviso){
     '<td style="padding:6px;"><button class="bsm bsm-w" onclick="lcGrpClassificar('+i+')">Aplicar</button></td></tr>').join('');
   return '<div id="lc-grp-wrap"><div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+C.length+' lançamento(s) em '+L.length+' grupo(s)</b> — receitas '+fmtBRL(totR)+' · despesas '+fmtBRL(totD)+'. Agrupei por favorecido: escolha a categoria e clique em <b>Aplicar</b> para classificar o grupo todo (a escolha vira regra para os próximos). '+nSug+' grupo(s) já têm sugestão.<br>'+
     '<span style="color:#7A5200;">Atenção: pagamento de cliente que é parcela de pedido deve ser conciliado na aba <b>Conciliar atrasados</b>, não classificado como venda. Pagamentos a comissionados (ex.: Wellington) podem já constar nas comissões: não classifique como “Comissão paga” sem conferir.</span></div>'+
-    '<div style="margin-bottom:8px;"><button class="btn-grn" style="padding:7px 14px;" onclick="lcGrpTodasSugestoes()">✔ Aplicar todas as sugestões ('+nSug+' grupos)</button></div>'+
+    '<div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-grn" style="padding:7px 14px;" onclick="lcGrpTodasSugestoes()">✔ Aplicar todas as sugestões ('+nSug+' grupos)</button><button class="bsm bsm-w" onclick="lcGrpIA()" title="A IA só sugere: você confere e aplica">🤖 Sugerir com IA os '+(L.length-nSug)+' grupos sem sugestão</button></div><div id="lc-ia-msg" style="font-size:11px;color:var(--txt-mid);margin-bottom:6px;"></div>'+
     '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:820px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Favorecido / cliente</th><th style="padding:6px;">Tipo</th><th style="padding:6px;text-align:right;">Total</th><th style="padding:6px;">Categoria</th><th style="padding:6px;">Canal</th><th style="padding:6px;"></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+// Sugestão por IA para os grupos sem regra: só preenche as caixas; nada é gravado até o usuário aplicar
+async function lcGrpIA(){
+  const L=(window._lcGrp||[]).map((g,i)=>({g,i})).filter(o=>!o.g.sug&&!document.getElementById('lc-g-cat-'+o.i).value);
+  const msg=document.getElementById('lc-ia-msg'); if(!L.length){ if(msg) msg.textContent='Todos os grupos já têm categoria.'; return; }
+  if(msg) msg.textContent='Consultando a IA…';
+  let n=0;
+  try{
+    for(let k=0;k<L.length;k+=40){
+      const lote=L.slice(k,k+40);
+      const r=await fetch('/api/extract-receipt',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},(typeof authHeaders==='function'?authHeaders():{})),body:JSON.stringify({modo:'classificar',itens:lote.map(o=>({tipo:o.g.tipo,nome:o.g.nome,desc:(o.g.itens[0].descricao||''),total:o.g.total}))})});
+      const d=await r.json(); if(!r.ok) throw new Error(d.error||'erro');
+      (d.sugestoes||[]).forEach(sg=>{ const o=lote[sg.i]; if(!o) return; const c=document.getElementById('lc-g-cat-'+o.i), ca=document.getElementById('lc-g-can-'+o.i); if(c){ c.value=sg.categoria; if(ca&&sg.canal) ca.value=sg.canal; n++; } });
+    }
+    if(msg) msg.textContent=n?('A IA sugeriu '+n+' grupo(s). Confira as categorias preenchidas e clique em Aplicar em cada um.'):'A IA não achou base para sugerir.';
+  }catch(e){ if(msg) msg.textContent='Não foi possível usar a IA agora: '+e.message; }
 }
 async function lcGrpGravar(g,cat,canal){
   const agora=new Date().toISOString();
@@ -13024,7 +13045,7 @@ async function salvarFinDespesa(){
     }
     showToast('Despesa salva',true);
     closeModal('modal-fin-despesa');
-    await renderFinDespesasAtivo();
+    await renderFinDespesasAtivo(); lcSyncBg();
   }catch(e){ showToast('Erro: '+e.message); }
 }
 async function excluirFinDespesa(id){
@@ -13032,7 +13053,7 @@ async function excluirFinDespesa(id){
   try{
     await dbCall('update','financeiro_despesas',{data:{excluido:true,updated_at:new Date().toISOString()},filters:{id}});
     showToast('Removida',true);
-    await renderFinDespesasAtivo();
+    await renderFinDespesasAtivo(); lcSyncBg();
   }catch(e){ showToast('Erro: '+e.message); }
 }
 async function toggleFinDespesaPaga(id,marcarPago){
@@ -13043,7 +13064,7 @@ async function toggleFinDespesaPaga(id,marcarPago){
       updated_at:new Date().toISOString()
     },filters:{id}});
     showToast(marcarPago?'Marcado como pago':'Reaberto',true);
-    await renderFinDespesasAtivo();
+    await renderFinDespesasAtivo(); lcSyncBg();
   }catch(e){ showToast('Erro: '+e.message); }
 }
 async function toggleFinComissoesGrupo(ids,marcarPago){
