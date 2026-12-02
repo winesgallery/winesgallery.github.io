@@ -3143,7 +3143,14 @@ let WG_TOKEN = null;
         opts = Object.assign({}, opts, { headers: Object.assign({}, opts && opts.headers, { Authorization: 'Bearer '+WG_TOKEN }) });
       }
     }catch(e){}
-    return _fetch(url, opts);
+    const p=_fetch(url, opts);
+    // Sessão de 12h vencida: avisa em vez de falhar em silêncio (pedido ficaria só neste computador)
+    try{
+      if(typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 && WG_TOKEN){
+        p.then(function(r){ if(r && r.status===401 && !window._wgAvisou401){ window._wgAvisou401=true; try{ showToast('⚠️ Sua sessão expirou. Clique em Sair e entre de novo para salvar no servidor. O que você fez fica guardado neste computador.'); }catch(e){} } }).catch(function(){});
+      }
+    }catch(e){}
+    return p;
   };
 })();
 // Supabase: configuração feita separadamente (Parte 2)
@@ -5134,7 +5141,7 @@ async function dbSavePedido(pedido){
     // oportunidades/leads a cada pedido fechado salvo.
     atualizarPedidoNoCacheLocal(pedido);
     atualizarPaginaFinanceiroAtiva();
-  }catch(e){ console.warn('Falha ao salvar pedido no Supabase:', e.message); }
+  }catch(e){ console.warn('Falha ao salvar pedido no Supabase:', e.message); try{ showToast('⚠️ O pedido foi guardado só neste computador e NÃO chegou ao servidor ('+e.message+'). Clique em Sair, entre de novo e confira se aparece Conectado · Supabase.'); }catch(e2){} }
 }
 function atualizarPedidoNoCacheLocal(pedido){
   if(!Array.isArray(pedidosCache)) return;
