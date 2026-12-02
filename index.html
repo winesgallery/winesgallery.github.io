@@ -3005,10 +3005,13 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 <div id="oc-form">
 <div id="oc-form-tit" style="font-size:12px;font-weight:bold;color:var(--wine);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em;">Nova ocorrência</div>
 <input type="hidden" id="oc-ped"><input type="hidden" id="oc-id">
-<label class="mlbl">Tipo de ocorrência</label><select class="mfi" id="oc-tipo"></select>
+<label class="mlbl">Tipo de ocorrência</label><select class="mfi" id="oc-tipo" onchange="ocTipoMudou()"></select>
 <label class="mlbl">Data da ocorrência</label><input class="mfi" id="oc-data" type="date">
-<label class="mlbl">Garrafas afetadas</label><input class="mfi" id="oc-garr" type="number" min="0" step="1" value="0">
-<label class="mlbl">Valor do prejuízo (R$)</label><input class="mfi" id="oc-valor" type="number" min="0" step="0.01" value="0">
+<div id="oc-rot-box"><label class="mlbl">Rótulos do pedido afetados</label><div id="oc-rot" style="border:1px solid var(--stripe);border-radius:8px;overflow:auto;"></div></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+<div style="flex:1;min-width:140px;"><label class="mlbl">Garrafas afetadas (total)</label><input class="mfi" id="oc-garr" type="number" value="0" readonly style="background:var(--stripe);"></div>
+<div style="flex:1;min-width:180px;"><label class="mlbl">Valor do prejuízo (R$)</label><input class="mfi" id="oc-valor" type="number" min="0" step="0.01" value="0" oninput="window._ocValManual=true;ocValorHint()"></div></div>
+<div id="oc-valor-hint" style="font-size:10px;color:var(--txt-mid);margin:2px 0 6px;"></div>
 <label class="mlbl">Descrição (o que aconteceu)</label><textarea class="mfi" id="oc-desc" rows="3" style="resize:vertical;"></textarea>
 <label class="mlbl">Fotos (até 5, 3 MB cada)</label><input class="mfi" id="oc-fotos" type="file" accept="image/*" multiple>
 <div id="oc-fotos-atuais" style="font-size:11px;color:var(--txt-mid);margin:4px 0;"></div>
@@ -3687,14 +3690,74 @@ function ocAbrir(pid){
   ocNova(); ocRenderLista(pid);
   document.getElementById('modal-ocor').classList.add('open');
 }
+function ocItensPedido(pid){
+  const p=fluxoItem(pid); if(!p) return [];
+  let its=p.items||[];
+  if(!its.length&&p.isAmostra){ const a=(amostrasCache||[]).find(x=>x.id===pid); try{ its=a?(typeof a.itens_snapshot==='string'?JSON.parse(a.itens_snapshot||'[]'):(a.itens_snapshot||[])):[]; }catch(_){ its=[]; } }
+  return its.map(it=>{ const q=Number(it.qty)||0, tot=Number(it.total)||0; const pr=Number(it.price)||Number(it.preco)||(q&&tot?tot/q:0); return {nome:it.nome||it.name||'—',safra:it.safra||'',qty_pedido:q,preco:Math.round(pr*100)/100,garrafas:0}; });
+}
+function ocPodeEditarValor(){ return !!CU && (CU.role==='admin'||ehGerAdm()); }
+function ocSemRotulo(){ return document.getElementById('oc-tipo').value==='atraso'; }
+function ocSomas(){ let g=0,v=0; (window._ocItens||[]).forEach(it=>{ const q=Number(it.garrafas)||0; g+=q; v+=Math.round(q*it.preco*100)/100; }); return {g,v:Math.round(v*100)/100}; }
+function ocValorHint(){
+  const h=document.getElementById('oc-valor-hint'); if(!h) return;
+  h.textContent=ocPodeEditarValor()?(window._ocValManual?'Valor ajustado manualmente (Katia/admin). Alterar as garrafas não muda mais este valor.':'Calculado: garrafas × preço do pedido. Você pode ajustar o valor.'):'Calculado automaticamente: garrafas × preço do pedido.';
+}
+function ocAtualizaTotais(){
+  const t=ocSomas(); document.getElementById('oc-garr').value=ocSemRotulo()?0:t.g;
+  if(ocSemRotulo()){ if(!window._ocValManual) document.getElementById('oc-valor').value=0; }
+  else if(!window._ocValManual||!ocPodeEditarValor()) document.getElementById('oc-valor').value=t.v;
+  const tg=document.getElementById('oc-rot-tg'), tv=document.getElementById('oc-rot-tv'); if(tg) tg.textContent=t.g; if(tv) tv.textContent=fmtBRL(t.v);
+  ocValorHint();
+}
+function ocQtdMudou(i,el){
+  const it=(window._ocItens||[])[i]; if(!it) return;
+  let q=parseInt(el.value)||0; if(q<0) q=0; if(it.qty_pedido&&q>it.qty_pedido) q=it.qty_pedido; el.value=q||'';
+  it.garrafas=q; const ck=document.getElementById('oc-rk-'+i); if(ck) ck.checked=q>0;
+  const vl=document.getElementById('oc-rv-'+i); if(vl) vl.textContent=fmtBRL(q*it.preco);
+  ocAtualizaTotais();
+}
+function ocMarcou(i,ck){
+  const it=(window._ocItens||[])[i]; if(!it) return;
+  const inp=document.getElementById('oc-rq-'+i);
+  if(ck.checked){ if(!it.garrafas){ it.garrafas=1; } } else it.garrafas=0;
+  inp.value=it.garrafas||''; if(ck.checked) inp.focus();
+  const vl=document.getElementById('oc-rv-'+i); if(vl) vl.textContent=fmtBRL(it.garrafas*it.preco);
+  ocAtualizaTotais();
+}
+function ocRenderRot(){
+  const box=document.getElementById('oc-rot-box'), el=document.getElementById('oc-rot'); if(!box||!el) return;
+  box.style.display=ocSemRotulo()?'none':'block';
+  const its=window._ocItens||[];
+  if(!its.length){ el.innerHTML='<div style="padding:10px;font-size:12px;color:var(--txt-mid);">Este pedido não tem itens cadastrados. Descreva o que foi afetado e informe o valor manualmente.</div>'; return; }
+  el.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;"></th><th style="padding:6px;">Rótulo</th><th style="padding:6px;text-align:right;">No pedido</th><th style="padding:6px;text-align:right;">Preço un.</th><th style="padding:6px;text-align:center;">Garrafas afetadas</th><th style="padding:6px;text-align:right;">Valor</th></tr></thead><tbody>'+
+  its.map((it,i)=>'<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;"><input type="checkbox" id="oc-rk-'+i+'" '+(it.garrafas>0?'checked':'')+' onchange="ocMarcou('+i+',this)"></td><td style="padding:6px;">'+nfEsc(it.nome)+(it.safra?' <span style="color:var(--txt-mid);">'+nfEsc(it.safra)+'</span>':'')+(it.fora?' <span style="color:var(--red);font-size:10px;">(não está mais no pedido)</span>':'')+'</td><td style="padding:6px;text-align:right;">'+it.qty_pedido+'</td><td style="padding:6px;text-align:right;">'+fmtBRL(it.preco)+'</td><td style="padding:6px;text-align:center;"><input id="oc-rq-'+i+'" type="number" min="0" '+(it.qty_pedido?'max="'+it.qty_pedido+'" ':'')+'step="1" value="'+(it.garrafas||'')+'" oninput="ocQtdMudou('+i+',this)" style="width:64px;text-align:center;"></td><td style="padding:6px;text-align:right;" id="oc-rv-'+i+'">'+fmtBRL((it.garrafas||0)*it.preco)+'</td></tr>').join('')+
+  '</tbody><tfoot><tr style="border-top:2px solid var(--stripe);font-weight:bold;"><td></td><td style="padding:6px;" colspan="3">Total</td><td style="padding:6px;text-align:center;" id="oc-rot-tg">0</td><td style="padding:6px;text-align:right;" id="oc-rot-tv">R$ 0,00</td></tr></tfoot></table>';
+}
+function ocTipoMudou(){ ocRenderRot(); ocAtualizaTotais(); }
+function ocCarregaItens(pid,salvos){
+  const its=ocItensPedido(pid);
+  (salvos||[]).forEach(sv=>{
+    const f=its.find(x=>x.nome===sv.nome&&String(x.safra||'')===String(sv.safra||''));
+    if(f) f.garrafas=Number(sv.garrafas)||0;
+    else its.push({nome:sv.nome,safra:sv.safra||'',qty_pedido:Number(sv.qty_pedido)||0,preco:Number(sv.preco)||0,garrafas:Number(sv.garrafas)||0,fora:true});
+  });
+  window._ocItens=its;
+}
+function ocItensSalvar(){ return (window._ocItens||[]).filter(it=>(Number(it.garrafas)||0)>0).map(it=>({nome:it.nome,safra:it.safra||'',qty_pedido:it.qty_pedido,preco:it.preco,garrafas:Number(it.garrafas),valor:Math.round(it.garrafas*it.preco*100)/100})); }
+function ocItensDe(o){ try{ const f=typeof o.itens==='string'?JSON.parse(o.itens):(o.itens||[]); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+function ocItensTxt(o){ return ocItensDe(o).map(it=>(it.nome+(it.safra?' '+it.safra:''))+' ×'+it.garrafas).join('; '); }
 function ocNova(){
   const v=(id,x)=>{document.getElementById(id).value=x;};
   v('oc-id',''); v('oc-tipo','quebra'); v('oc-data',chIso(new Date())); v('oc-garr','0'); v('oc-valor','0'); v('oc-desc','');
+  window._ocValManual=false; ocCarregaItens(document.getElementById('oc-ped').value,[]);
   v('oc-status','aberta'); v('oc-resolucao','reposicao'); v('oc-recup','0'); v('oc-resobs','');
   document.getElementById('oc-fotos').value=''; document.getElementById('oc-fotos-atuais').innerHTML='';
   document.getElementById('oc-form-tit').textContent='Nova ocorrência'; document.getElementById('oc-novo').style.display='none';
   const m=document.getElementById('oc-msg'); m.style.color='var(--txt-mid)'; m.textContent=''; document.getElementById('oc-save').disabled=false;
   ocToggleResol(); window._ocFotosAtuais=[];
+  ocRenderRot(); ocAtualizaTotais();
+  document.getElementById('oc-valor').readOnly=!ocPodeEditarValor();
 }
 function ocEditar(id){
   const o=(ocorrCache||[]).find(x=>x.id===id); if(!o) return;
@@ -3707,6 +3770,10 @@ function ocEditar(id){
   document.getElementById('oc-form-tit').textContent='Editar ocorrência'; document.getElementById('oc-novo').style.display='';
   const m=document.getElementById('oc-msg'); m.style.color='var(--txt-mid)'; m.textContent=''; document.getElementById('oc-save').disabled=false;
   ocToggleResol();
+  window._ocValManual=false; ocCarregaItens(o.pedido_id,ocItensDe(o));
+  ocRenderRot(); ocAtualizaTotais();
+  const _s=ocSomas(); if(ocPodeEditarValor()&&Math.abs((Number(o.valor_prejuizo)||0)-_s.v)>0.009&&!ocSemRotulo()){ window._ocValManual=true; document.getElementById('oc-valor').value=o.valor_prejuizo||0; ocValorHint(); }
+  if(ocSemRotulo()||!ocItensDe(o).length){ document.getElementById('oc-garr').value=o.garrafas||0; if(!ocPodeEditarValor()||!ocItensDe(o).length) document.getElementById('oc-valor').value=o.valor_prejuizo||0; }
   document.getElementById('oc-form').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function ocRenderFotosAtuais(){
@@ -3723,6 +3790,7 @@ function ocRenderLista(pid){
     return '<div style="border:1px solid var(--stripe);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--white);">'+
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;"><strong style="font-size:13px;">'+nfEsc(OC_TIPOS[o.tipo]||o.tipo)+'</strong><span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:'+OC_COR[o.status]+';">'+OC_ST[o.status]+'</span></div>'+
       '<div style="font-size:11px;color:var(--txt-mid);margin-top:3px;">'+cobFmtData(String(o.data_ocorrencia||'').slice(0,10))+' · '+(o.garrafas||0)+' garrafa(s) · prejuízo '+fmtBRL(o.valor_prejuizo||0)+(o.criado_por?' · lançada por '+nfEsc(o.criado_por):'')+'</div>'+
+      (ocItensDe(o).length?'<div style="font-size:11px;margin-top:4px;">'+ocItensDe(o).map(it=>'• '+nfEsc(it.nome)+(it.safra?' '+nfEsc(it.safra):'')+' — '+it.garrafas+' garrafa(s) · '+fmtBRL(it.valor)).join('<br>')+'</div>':'')+
       (o.descricao?'<div style="font-size:12px;margin-top:5px;white-space:pre-wrap;">'+nfEsc(o.descricao)+'</div>':'')+
       (fo?'<div style="margin-top:4px;">'+fo+'</div>':'')+res+
       (pode?'<div style="margin-top:6px;"><button class="bsm bsm-w" onclick="ocEditar(\''+nfEsc(o.id)+'\')">✎ Editar / atualizar</button></div>':'')+'</div>';
@@ -3731,7 +3799,12 @@ function ocRenderLista(pid){
 async function ocSalvar(){
   const pid=document.getElementById('oc-ped').value, id=document.getElementById('oc-id').value, msg=document.getElementById('oc-msg'), btn=document.getElementById('oc-save');
   const val=i=>document.getElementById(i).value.trim();
-  const tipo=val('oc-tipo'), st=val('oc-status'), desc=val('oc-desc'), garr=parseInt(val('oc-garr'))||0, valor=parseFloat(val('oc-valor'))||0, data=val('oc-data');
+  const tipo=val('oc-tipo'), st=val('oc-status'), desc=val('oc-desc'), data=val('oc-data');
+  const semRot=tipo==='atraso', itens=semRot?[]:ocItensSalvar(), soma=ocSomas();
+  const garr=semRot?0:(itens.length?soma.g:(parseInt(val('oc-garr'))||0));
+  let valor=semRot?0:soma.v;
+  if(!semRot&&ocPodeEditarValor()) valor=parseFloat(val('oc-valor'))||0;
+  else if(!semRot&&!itens.length) valor=0;
   const erro=t=>{ msg.style.color='var(--red)'; msg.textContent=t; };
   if(!podeLog()){ erro('Sem permissão para registrar ocorrências.'); return; }
   if(!data){ erro('Informe a data da ocorrência.'); return; }
@@ -3747,7 +3820,7 @@ async function ocSalvar(){
     const fotos=atuais.slice();
     for(const f of novos){ fotos.push(await nfUpload(f,'ocorrencia')); }
     const agora=new Date().toISOString();
-    const d={pedido_id:pid,tipo,data_ocorrencia:data,garrafas:garr,valor_prejuizo:valor,descricao:desc,fotos:fotos,status:st,
+    const d={pedido_id:pid,tipo,data_ocorrencia:data,garrafas:garr,valor_prejuizo:valor,itens:itens,descricao:desc,fotos:fotos,status:st,
       transportadora:(enviosCache[pid]||{}).transportadora||(old&&old.transportadora)||null,atualizado_por:CU.user,atualizado_em:agora};
     if(st==='resolvida'){
       d.resolucao=val('oc-resolucao'); d.resolucao_obs=val('oc-resobs')||null; d.valor_recuperado=parseFloat(val('oc-recup'))||0;
@@ -4318,8 +4391,8 @@ function ldOcorrHtml(L){
     sel('t',[['','Todos os tipos']].concat(Object.entries(OC_TIPOS)),_ocFTipo,"ldOcorrFiltro.bind(null,'tipo')")+
     sel('s',[['','Todos os andamentos'],['abertas','Em aberto (abertas + em tratativa)'],['aberta','Abertas'],['em_tratativa','Em tratativa'],['resolvida','Resolvidas']],_ocFSt,"ldOcorrFiltro.bind(null,'st')")+
     `<span style="font-size:10px;color:var(--txt-mid);">O período acima vale pela data da ocorrência.</span></div>`;
-  const tb=ldTabela(['Pedido / Cliente','Data','Tipo','Transportadora','Garrafas','Prejuízo','Andamento'],[...R].sort((a,b)=>String(b.d).localeCompare(String(a.d))).slice(0,200).map(r=>[
-    `<span onclick="ocAbrir('${nfEsc(r.x.id)}')" style="cursor:pointer;text-decoration:underline;">${nfEsc(r.x.id)}</span> · ${nfEsc(r.x.cli)}`,cobFmtData(r.d),nfEsc(OC_TIPOS[r.o.tipo]||r.o.tipo),nfEsc(r.o.transportadora||r.x.transp),r.o.garrafas||0,fmtBRL(r.o.valor_prejuizo||0),
+  const tb=ldTabela(['Pedido / Cliente','Data','Tipo','Rótulos afetados','Transportadora','Garrafas','Prejuízo','Andamento'],[...R].sort((a,b)=>String(b.d).localeCompare(String(a.d))).slice(0,200).map(r=>[
+    `<span onclick="ocAbrir('${nfEsc(r.x.id)}')" style="cursor:pointer;text-decoration:underline;">${nfEsc(r.x.id)}</span> · ${nfEsc(r.x.cli)}`,cobFmtData(r.d),nfEsc(OC_TIPOS[r.o.tipo]||r.o.tipo),nfEsc(ocItensTxt(r.o)||'—'),nfEsc(r.o.transportadora||r.x.transp),r.o.garrafas||0,fmtBRL(r.o.valor_prejuizo||0),
     `<span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:${OC_COR[r.o.status]};">${OC_ST[r.o.status]}</span>`]));
   return filtros+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;">${kp}</div>`+
     `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">${ldBox('POR TIPO',ldTabela(cab('Tipo'),lin(agr(r=>OC_TIPOS[r.o.tipo]||r.o.tipo))))}${ldBox('POR TRANSPORTADORA',ldTabela(cab('Transportadora'),lin(agr(r=>r.o.transportadora||r.x.transp))))}</div>`+
@@ -4363,7 +4436,7 @@ async function ldExportar(){
   const L=_ldLinhas; if(!L.length){ showToast('Nada para exportar no filtro atual.'); return; }
   const det=L.map(x=>({Pedido:x.id,Tipo:x.amostra?'Amostra':'Pedido',Cliente:x.cli,UF:x.uf,'Data do pedido':chBR(x.dataPed),'Entregar até':chBR(x.prazo||''),Status:LD_ST[x.st][0],Atrasado:x.atrasado?'Sim':'Não',Transportadora:x.transp,'Enviado em':chBR(x.env),'Entregue em':chBR(x.ent),Garrafas:x.garr,'Valor do pedido (R$)':+x.valor.toFixed(2),'Frete (R$)':+x.frete.toFixed(2),'Frete por garrafa (R$)':x.garr&&x.frete?+(x.frete/x.garr).toFixed(2):'','Frete % pedido':x.valor&&x.frete?+(x.frete/x.valor*100).toFixed(2):''}));
   const nome='logistica_'+chIso(new Date());
-  try{ const X=await chCarregarXLSX(); const wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),'Pedidos e custos'); const ocx=ldOcorrLinhas(L).map(r=>({Pedido:r.x.id,Cliente:r.x.cli,Data:chBR(r.d),Tipo:OC_TIPOS[r.o.tipo]||r.o.tipo,Transportadora:r.o.transportadora||r.x.transp,Garrafas:r.o.garrafas||0,'Prejuízo (R$)':Number(r.o.valor_prejuizo)||0,'Recuperado (R$)':Number(r.o.valor_recuperado)||0,Andamento:OC_ST[r.o.status],Resolução:r.o.status==='resolvida'?(OC_RES[r.o.resolucao]||r.o.resolucao||''):'',Descrição:r.o.descricao||''})); if(ocx.length) X.utils.book_append_sheet(wb,X.utils.json_to_sheet(ocx),'Ocorrências'); X.writeFile(wb,nome+'.xlsx'); }
+  try{ const X=await chCarregarXLSX(); const wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),'Pedidos e custos'); const ocx=ldOcorrLinhas(L).map(r=>({Pedido:r.x.id,Cliente:r.x.cli,Data:chBR(r.d),Tipo:OC_TIPOS[r.o.tipo]||r.o.tipo,'Rótulos afetados':ocItensTxt(r.o),Transportadora:r.o.transportadora||r.x.transp,Garrafas:r.o.garrafas||0,'Prejuízo (R$)':Number(r.o.valor_prejuizo)||0,'Recuperado (R$)':Number(r.o.valor_recuperado)||0,Andamento:OC_ST[r.o.status],Resolução:r.o.status==='resolvida'?(OC_RES[r.o.resolucao]||r.o.resolucao||''):'',Descrição:r.o.descricao||''})); if(ocx.length) X.utils.book_append_sheet(wb,X.utils.json_to_sheet(ocx),'Ocorrências'); X.writeFile(wb,nome+'.xlsx'); }
   catch(e){ const cab=Object.keys(det[0]); const csv='﻿'+[cab.join(';')].concat(det.map(r=>cab.map(c=>'"'+String(r[c]).replace(/"/g,'""')+'"').join(';'))).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=nome+'.csv'; a.click(); }
 }
 
