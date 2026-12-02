@@ -1,3 +1,7 @@
 {
-  "version": 2
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/send-email-anexos", "destination": "/api/send-email?modo=anexos" },
+    { "source": "/api/bling-connect", "destination": "/api/bling-auth?acao=connect" }
+  ]
 }

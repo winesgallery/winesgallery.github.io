@@ -1,7 +1,7 @@
 // api/bling-connect.js — Acesse esta URL no navegador para autorizar o app no Bling
 // Ex: https://winesgallerygithub.vercel.app/api/bling-connect
 
-export default async function handler(req, res) {
+export function handlerConnect(req, res) {
   const CLIENT_ID = process.env.BLING_CLIENT_ID;
   const REDIRECT_URI = process.env.BLING_REDIRECT_URI;
 

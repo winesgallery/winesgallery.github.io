@@ -11,7 +11,6 @@ const FROM = process.env.EMAIL_FROM || 'Wines Gallery <pedidos@winesgallery.com.
 const PREFIXO = `${SUPABASE_URL}/storage/v1/object/sign/fluxo/`;
 const LIMITE_TOTAL = 30 * 1024 * 1024; // 30 MB (limite do Resend: 40 MB)
  
-export const config = { api: { bodyParser: { sizeLimit: '1mb' }, maxDuration: 60 } };
  
 const urlPermitida = (u) => {
   if (u.startsWith(PREFIXO)) return true;
@@ -22,7 +21,7 @@ const urlPermitida = (u) => {
 };
 const lista = (v) => String(v || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean);
  
-export default async function handler(req, res) {
+export async function handlerAnexos(req, res) {
   applyCors(req, res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (!requireAuth(req, res)) return;
