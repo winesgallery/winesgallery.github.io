@@ -53,7 +53,8 @@ function policy(s, method, table, data, filters) {
   return null;
 }
 
-const semSenha = (rows) => (Array.isArray(rows) ? rows : [rows]).forEach((r) => { if (r && typeof r === 'object') delete r.senha_hash; });
+// Administrador vê a senha só enquanto ela ainda está em texto (provisória). Senha já criptografada nunca é devolvida.
+const semSenha = (rows, admin) => (Array.isArray(rows) ? rows : [rows]).forEach((r) => { if (r && typeof r === 'object' && !(admin && r.senha_hash && !isHashed(r.senha_hash))) delete r.senha_hash; });
 
 export default async function handler(req, res) {
   applyCors(req, res, 'GET, POST, PUT, DELETE, OPTIONS');
@@ -155,7 +156,7 @@ export default async function handler(req, res) {
     if (!resp.ok) {
       return res.status(resp.status).json({ error: result });
     }
-    if (enforcing() && table === 'users') semSenha(result); // o navegador não recebe senhas
+    if (enforcing() && table === 'users') semSenha(result, session.r === 'admin'); // o navegador não recebe senhas criptografadas
     return res.status(200).json({ data: result });
   } catch (err) {
     return res.status(500).json({ error: err.message });
