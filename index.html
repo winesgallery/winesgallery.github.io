@@ -1624,7 +1624,7 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
     <div class="page" id="page-fin-receitas">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
         <div><div class="ptitle">Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span></div>
-        <div class="psub">Faturamento realizado e parcelas a receber, a partir dos pedidos fechados/faturados</div></div>
+        <div class="psub">Base única de lançamentos: pedidos, boletos e extrato do C6 já conciliados</div></div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <select id="fr-ano" onchange="renderFinReceitas()" style="padding:5px 9px;border:1.5px solid var(--stripe);border-radius:5px;font-size:11px;background:var(--white);"></select>
           <select id="fr-mes" onchange="renderFinReceitas()" style="padding:5px 9px;border:1.5px solid var(--stripe);border-radius:5px;font-size:11px;background:var(--white);"></select>
@@ -11701,7 +11701,7 @@ async function enviarEmail(){
 let lcCache=[], lcTodos=[], lcTab='todos';
 const LC_CAT_REC={vendas:'Vendas (pedidos)',evento:'Evento',comissao:'Comissão recebida',servico:'Serviços',reembolso:'Reembolso / estorno',aporte:'Aporte / transferência entre contas',juros_multa:'Juros e multa recebidos',outro:'Outra receita'};
 const LC_CAT_DESP={frete:'Frete',imposto:'Imposto',custo_fixo:'Custo fixo',custo_variavel:'Custo variável',evento:'Evento',tarifa:'Tarifas bancárias',compra:'Compra de mercadoria',comissao:'Comissão paga',logistica:'Logística / armazenagem',pessoal:'Pessoal / serviços',repasse:'Retirada / repasse a sócios',outro:'Outra despesa'};
-const LC_ORIG={pedido:'Pedido',manual:'Receita manual',despesa:'Despesa',c6_boleto:'C6 · boleto',c6_extrato:'C6 · extrato',juros:'Juros / multa recebidos'};
+const LC_ORIG={pedido:'Pedido',manual:'Receita manual',despesa:'Despesa',c6_boleto:'C6 · boleto',c6_extrato:'C6 · extrato',juros:'Juros / multa recebidos',comissao:'Comissão'};
 function lcCatNome(c){ return LC_CAT_REC[c]||LC_CAT_DESP[c]||(c?String(c):'— sem categoria —'); }
 function lcData10(v){ const d=String(v||'').slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:null; }
 function lcStatusEf(x){ if(x.status==='pago') return 'pago'; if(x.status==='cancelado') return 'cancelado'; const v=lcData10(x.data_vencimento); return (v&&v<chIso(new Date()))?'atrasado':'previsto'; }
@@ -11715,7 +11715,15 @@ async function lcCarregarBases(comFluxo){
   await carregarFinParcelasStatus();
   if(comFluxo){ try{ await carregarFluxo(); }catch(e){} }
   try{ await carregarFinDespesas(); }catch(e){}
+  try{ await carregarFinComissoes(); }catch(e){}
   await carregarFinManuais();
+}
+// Carrega fontes + base e sincroniza (no máximo a cada 30 s, a menos que force)
+let _lcSyncTs=0;
+async function lcGarantir(forcar){
+  if(!forcar&&Date.now()-_lcSyncTs<30000&&lcTodos.length) return;
+  try{ await lcCarregarBases(true); await lcCarregar(); await lcSincronizar(); await lcCarregar(); _lcSyncTs=Date.now(); }
+  catch(e){ console.warn('lcGarantir:',e.message); try{ await lcCarregar(); }catch(_){} }
 }
 // Monta o que a base deve conter a partir das fontes atuais (pedidos, receitas manuais, despesas)
 function lcDesejados(){
@@ -11758,6 +11766,24 @@ function lcDesejados(){
       data_competencia:lcData10(d.mes_referencia)||lcData10(d.data_vencimento),data_vencimento:lcData10(d.data_vencimento),
       data_pagamento:pago?(lcData10(d.data_pagamento)||null):null,valor_pago:pago?val:null,status:pago?'pago':'previsto',a_classificar:false});
   });
+  // Comissões a pagar (as pagas pela folha já estão na despesa de pessoal): janela de pagamento -4 a +3 meses
+  try{
+    const h=new Date(), vistos=new Set();
+    for(let k=-4;k<=3;k++){
+      const d=new Date(h.getFullYear(),h.getMonth()+k,1);
+      finComissoesParaPagamento(d.getFullYear(),d.getMonth()+1).forEach(l=>{
+        const chave=finComissaoChave(l.beneficiario,l.canal,l.tipo+(l.subordinado||''),l._ano,l._mes);
+        const val=Math.round((Number(l.valorComissao)||0)*100)/100;
+        if(vistos.has(chave)||!(val>0)||finComissaoViaFolha(chave)) return; vistos.add(chave);
+        const rec=(finComissoesPagamentoCache||[]).find(r=>r.id===chave); const pago=!!rec&&rec.status==='pago';
+        const dv=l.dataVencimento?(l.dataVencimento instanceof Date?chIso(l.dataVencimento):lcData10(l.dataVencimento)):null;
+        out.push({id:'CM:'+chave,tipo:'despesa',origem:'comissao',origem_ref:chave,pedido_id:null,parcela:null,
+          descricao:'Comissão '+(l.tipo==='cascata'?'(cascata) ':'')+(l.nome||l.beneficiario)+' · venda '+String(l._mes).padStart(2,'0')+'/'+l._ano+' · '+String(l.canal||'').toUpperCase(),
+          contraparte:l.nome||l.beneficiario||null,documento:null,categoria:'comissao',subcategoria:null,canal:l.canal||null,valor:val,
+          data_competencia:l._ano+'-'+String(l._mes).padStart(2,'0')+'-01',data_vencimento:dv,data_pagamento:pago?(lcData10(rec.data_pagamento)||null):null,valor_pago:pago?val:null,status:pago?'pago':'previsto',a_classificar:false});
+      });
+    }
+  }catch(e){ console.warn('comissões na base:',e.message); }
   return out;
 }
 const LC_CAMPOS=['tipo','origem','origem_ref','pedido_id','parcela','descricao','contraparte','documento','categoria','subcategoria','canal','valor','data_competencia','data_vencimento','data_pagamento','data_credito','valor_pago','status'];
@@ -11775,7 +11801,7 @@ async function lcSincronizar(){
   des.forEach(n=>{ const o=atuais.get(n.id); if(!o||!lcIgual(o,n)||o.excluido){ mudar.push(Object.assign({},n,{excluido:false,atualizado_por:CU.user,atualizado_em:agora,criado_por:o?(o.criado_por||null):CU.user})); } });
   for(let i=0;i<mudar.length;i+=100){ await dbCall('upsert','lancamentos',{data:lcUniforme(mudar.slice(i,i+100)),onConflict:'id'}); }
   // fontes que deixaram de existir (pedido cancelado, despesa excluída) saem da base
-  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:'))&&!ids.has(x.id));
+  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:')||(x.id.startsWith('CM:')&&x.status!=='pago'))&&!ids.has(x.id));
   for(const o of orfaos){ await dbCall('update','lancamentos',{data:{excluido:true,atualizado_por:CU.user,atualizado_em:agora},filters:{id:o.id}}); }
   return {gravados:mudar.length,removidos:orfaos.length};
 }
@@ -12233,129 +12259,121 @@ async function finTogglePago(pedidoId,numParcela,valor,vencDate,marcarPago){
       atualizado_por: CU.user, atualizado_em:new Date().toISOString()
     }, onConflict:'pedido_id,numero_parcela'});
     showToast(marcarPago?'Marcado como pago':'Reaberto',true);
-    await renderFinReceitas();
+    try{ await carregarFinParcelasStatus(); }catch(e){}
+    _lcSyncTs=0; await renderFinReceitas(true);
   }catch(e){ showToast('Erro: '+e.message); }
 }
-async function renderFinReceitas(){
+async function renderFinReceitas(forcar){
   const kpiDiv=document.getElementById('fr-kpis'); if(!kpiDiv) return;
   initFinSelects();
-  kpiDiv.innerHTML='<div style="font-size:11px;color:var(--txt-mid);">Carregando...</div>';
-  await carregarFinParcelasStatus();
-  try{ await carregarFluxo(); }catch(e){}
-  try{ await Promise.all([carregarFinDespesas(),carregarFinComissoes()]); }catch(e){}
-  await carregarFinManuais();
+  if(forcar===true||!lcTodos.length||Date.now()-_lcSyncTs>=30000){
+    kpiDiv.innerHTML='<div style="font-size:11px;color:var(--txt-mid);">Carregando...</div>';
+    await lcGarantir(forcar===true);
+  }
   renderFinManuaisLista();
   const ano=parseInt(document.getElementById('fr-ano').value)||new Date().getFullYear();
   const mesSel=parseInt(document.getElementById('fr-mes').value)||0;
   const statusFiltro=document.getElementById('fr-status-filtro').value;
   const busca=(document.getElementById('fr-busca').value||'').toLowerCase();
+  const noMes=iso=>{ if(!iso) return false; return parseInt(iso.slice(0,4))===ano&&(mesSel===0||parseInt(iso.slice(5,7))===mesSel); };
+  const canalOk=x=>!finCanal||x.canal===finCanal;
 
+  // Faturamento (competência) continua vindo dos pedidos faturados
   let pedidos=(pedidosCache||[]).filter(p=>!p.deletedAt&&(p.status==='fechado'||p.blingId)&&p.faturamento&&p.faturamento.data);
-  pedidos=pedidos.concat(finManuaisCache.map(finManualToPseudoPedido));
+  pedidos=pedidos.concat((finManuaisCache||[]).map(finManualToPseudoPedido));
   if(finCanal) pedidos=pedidos.filter(p=>p.cType===finCanal);
+  const faturamentoMes=pedidos.filter(p=>noMes(String(p.faturamento.data).slice(0,10))).reduce((s,p)=>s+(p.total||0),0);
 
-  let todasParcelas=[];
-  pedidos.forEach(p=>{ todasParcelas=todasParcelas.concat(finGetParcelas(p)); });
-
-  const pedidosDoMes=pedidos.filter(p=>{
-    const d=new Date(p.faturamento.data+'T12:00:00');
-    return d.getFullYear()===ano && (mesSel===0||d.getMonth()+1===mesSel);
-  });
-  const faturamentoMes=pedidosDoMes.reduce((s,p)=>s+(p.total||0),0);
-
-  const parcelasDoMes=todasParcelas.filter(x=>x.venc.getFullYear()===ano && (mesSel===0||x.venc.getMonth()+1===mesSel));
+  // Receitas: tudo vem da base única de lançamentos
+  const rec=lcCache.filter(x=>x.tipo==='receita'&&x.status!=='cancelado'&&canalOk(x));
   let recebido=0, aberto=0, atrasado=0;
-  parcelasDoMes.forEach(x=>{
-    const st=finStatusParcela(x.pedidoId,x.numParcela,x.venc);
-    if(st==='pago') recebido+=x.valor;
-    else if(st==='atrasado') atrasado+=x.valor;
-    else if(st==='aberto') aberto+=x.valor;
+  rec.forEach(x=>{
+    const st=lcStatusEf(x);
+    if(st==='pago'){ if(noMes(lcDataCaixa(x))) recebido+=lcValorEf(x); }
+    else if(noMes(lcData10(x.data_vencimento))){ if(st==='atrasado') atrasado+=lcValorEf(x); else aberto+=lcValorEf(x); }
   });
+  const aClass=lcCache.filter(x=>x.tipo==='receita'&&x.a_classificar&&!x.excluido&&x.status!=='cancelado');
+  const aviso=aClass.length?`<div style="grid-column:1/-1;font-size:11px;background:#fff8e6;border:1px solid #f0d58a;border-radius:6px;padding:8px 10px;">⚠ ${aClass.length} receita(s) do C6 ainda <b>sem classificação</b> (${fmtBRL(aClass.reduce((s,x)=>s+lcValorEf(x),0))}). Elas já entram nos totais; classifique em <a href="#" onclick="showPage('fin-lanc');return false;">Lançamentos › A classificar</a>.</div>`:'';
 
   kpiDiv.innerHTML=`
     <div class="dc wine"><span class="dc-n">${fmtBRL(faturamentoMes)}</span><div class="dc-l">FATURAMENTO ${mesSel?MESES[mesSel-1].toUpperCase():'DO ANO'}</div></div>
     <div class="dc"><span class="dc-n" style="color:var(--green);">${fmtBRL(recebido)}</span><div class="dc-l">RECEBIDO</div></div>
     <div class="dc"><span class="dc-n" style="color:#e67e22;">${fmtBRL(aberto)}</span><div class="dc-l">EM ABERTO</div></div>
-    <div class="dc"><span class="dc-n" style="color:var(--red);">${fmtBRL(atrasado)}</span><div class="dc-l">ATRASADO</div></div>
-  `;
+    <div class="dc"><span class="dc-n" style="color:var(--red);">${fmtBRL(atrasado)}</span><div class="dc-l">ATRASADO</div></div>${aviso}`;
 
   // FLUXO DE CAIXA — atrasados + próximos 30 dias (independente do filtro de mês)
-  const hoje=new Date(); hoje.setHours(0,0,0,0);
-  const lim=new Date(hoje); lim.setDate(lim.getDate()+30);
-  const fluxo=todasParcelas.filter(x=>{
-    const st=finStatusParcela(x.pedidoId,x.numParcela,x.venc);
-    return st==='aberto' && x.venc>=hoje && x.venc<=lim;
-  }).sort((a,b)=>a.venc-b.venc);
-  const fluxoAtrasado=todasParcelas.filter(x=>finStatusParcela(x.pedidoId,x.numParcela,x.venc)==='atrasado').sort((a,b)=>a.venc-b.venc);
-  const fluxoDiv=document.getElementById('fr-fluxo');
-  // Saídas previstas no mesmo horizonte: despesas em aberto + comissões a pagar na folha
+  const hojeIso=chIso(new Date()); const l30=new Date(); l30.setDate(l30.getDate()+30); const limIso=chIso(l30);
+  const fluxoAtrasado=rec.filter(x=>lcStatusEf(x)==='atrasado').sort((a,b)=>String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
+  const fluxo=rec.filter(x=>{ const v=lcData10(x.data_vencimento); return lcStatusEf(x)==='previsto'&&v&&v>=hojeIso&&v<=limIso; }).sort((a,b)=>String(a.data_vencimento).localeCompare(String(b.data_vencimento)));
   let saidasDesp=0, saidasCom=0, saidasAtras=0;
-  try{
-    (finDespesasCache||[]).forEach(d=>{
-      if(d.status==='pago'||!d.data_vencimento||(finCanal&&d.canal!==finCanal)) return;
-      const dv=new Date(d.data_vencimento+'T12:00:00'); dv.setHours(0,0,0,0); const val=parseFloat(d.valor)||0;
-      if(dv<hoje) saidasAtras+=val; else if(dv<=lim) saidasDesp+=val;
-    });
-    const vistos=new Set();
-    [[hoje.getFullYear(),hoje.getMonth()+1],[lim.getFullYear(),lim.getMonth()+1]].forEach(([a,m])=>{
-      if(vistos.has(a+'-'+m)) return; vistos.add(a+'-'+m);
-      finComissoesParaPagamento(a,m).forEach(l=>{
-        if(finCanal&&l.canal!==finCanal) return;
-        if(finComissaoStatus(finComissaoChave(l.beneficiario,l.canal,l.tipo+(l.subordinado||''),l._ano,l._mes))==='pago') return;
-        const dv=l.dataVencimento; if(dv&&dv>=hoje&&dv<=lim) saidasCom+=l.valorComissao;
-      });
-    });
-  }catch(e){}
-  const entradas=fluxo.reduce((s,x)=>s+x.valor,0), entAtras=fluxoAtrasado.reduce((s,x)=>s+x.valor,0);
+  lcCache.filter(x=>x.tipo==='despesa'&&canalOk(x)).forEach(x=>{
+    const st=lcStatusEf(x); if(st==='pago'||st==='cancelado') return;
+    const v=lcData10(x.data_vencimento); if(!v) return; const val=lcValorEf(x);
+    if(v<hojeIso) saidasAtras+=val; else if(v<=limIso){ if(x.origem==='comissao') saidasCom+=val; else saidasDesp+=val; }
+  });
+  const entradas=fluxo.reduce((s,x)=>s+lcValorEf(x),0), entAtras=fluxoAtrasado.reduce((s,x)=>s+lcValorEf(x),0);
   const saidas=saidasDesp+saidasCom;
   const resumoFluxo=`<div class="dash-grid" style="margin-bottom:10px;">
     <div class="dc"><span class="dc-n" style="color:var(--green);font-size:18px;">${fmtBRL(entradas)}</span><div class="dc-l">ENTRADAS PREVISTAS (30 DIAS)</div>${entAtras?`<div style="font-size:9px;color:var(--red);">+ ${fmtBRL(entAtras)} em atraso</div>`:''}</div>
     <div class="dc"><span class="dc-n" style="color:var(--red);font-size:18px;">${fmtBRL(saidas)}</span><div class="dc-l">SAÍDAS PREVISTAS (30 DIAS)</div><div style="font-size:9px;color:var(--txt-mid);">despesas ${fmtBRL(saidasDesp)} · comissões ${fmtBRL(saidasCom)}${saidasAtras?' · +'+fmtBRL(saidasAtras)+' vencidas':''}</div></div>
     <div class="dc wine"><span class="dc-n" style="font-size:18px;">${fmtBRL(entradas-saidas)}</span><div class="dc-l">SALDO PROJETADO (30 DIAS)</div></div></div>`;
+  const fluxoDiv=document.getElementById('fr-fluxo');
+  const fD=iso=>iso?iso.split('-').reverse().join('/'):'—';
+  const nome=x=>x.contraparte||x.descricao||'—';
+  const btn=(x,pago)=>{
+    if(x.origem==='juros') return '<span style="font-size:10px;color:var(--txt-mid);">automático</span>';
+    return `<button class="bsm bsm-w" onclick="lcMarcarPago('${x.id.replace(/'/g,"\\'")}',${pago?'false':'true'})">${pago?'Reabrir':'✅ Marcar pago'}</button>`;
+  };
   if(!fluxo.length && !fluxoAtrasado.length){
-    fluxoDiv.innerHTML=resumoFluxo+'<div style="font-size:11px;color:var(--txt-mid);">Nenhuma parcela prevista para os próximos 30 dias.</div>';
+    fluxoDiv.innerHTML=resumoFluxo+'<div style="font-size:11px;color:var(--txt-mid);">Nenhuma entrada prevista para os próximos 30 dias.</div>';
   } else {
     let h='<div class="tbl-scroll"><table style="width:100%;border-collapse:collapse;font-size:11px;min-width:660px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:6px;text-align:left;">Vencimento</th><th style="padding:6px;text-align:left;">Cliente / Descrição</th><th style="padding:6px;text-align:center;">Canal</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;text-align:center;">Situação</th><th style="padding:6px;text-align:center;">Ação</th></tr></thead><tbody>';
     fluxoAtrasado.forEach(x=>{
-      const vencIso=x.venc.toISOString();
-      h+=`<tr style="border-bottom:1px solid var(--stripe);background:#fdf1ef;"><td style="padding:6px;">${formatDate(x.venc)}</td><td style="padding:6px;">${(x.pedido.cliente&&(x.pedido.cliente.razao||x.pedido.cliente.fantasia))||'—'}</td><td style="padding:6px;text-align:center;">${(x.pedido.cType||'').toUpperCase()}</td><td style="padding:6px;text-align:right;">${fmtBRL(x.valor)}</td><td style="padding:6px;text-align:center;"><span style="color:var(--red);font-weight:bold;">🔴 Atrasado</span></td><td style="padding:6px;text-align:center;"><button class="bsm bsm-w" onclick="finTogglePago('${x.pedidoId}',${x.numParcela},${x.valor},new Date('${vencIso}'),true)">✅ Marcar pago</button></td></tr>`;
+      h+=`<tr style="border-bottom:1px solid var(--stripe);background:#fdf1ef;"><td style="padding:6px;">${fD(lcData10(x.data_vencimento))}</td><td style="padding:6px;">${nome(x)}</td><td style="padding:6px;text-align:center;">${(x.canal||'').toUpperCase()}</td><td style="padding:6px;text-align:right;">${fmtBRL(lcValorEf(x))}</td><td style="padding:6px;text-align:center;"><span style="color:var(--red);font-weight:bold;">🔴 Atrasado</span></td><td style="padding:6px;text-align:center;">${btn(x,false)}</td></tr>`;
     });
     fluxo.forEach(x=>{
-      const vencIso=x.venc.toISOString();
-      h+=`<tr style="border-bottom:1px solid var(--stripe);"><td style="padding:6px;">${formatDate(x.venc)}</td><td style="padding:6px;">${(x.pedido.cliente&&(x.pedido.cliente.razao||x.pedido.cliente.fantasia))||'—'}</td><td style="padding:6px;text-align:center;">${(x.pedido.cType||'').toUpperCase()}</td><td style="padding:6px;text-align:right;">${fmtBRL(x.valor)}</td><td style="padding:6px;text-align:center;color:#e67e22;">🟡 Em aberto</td><td style="padding:6px;text-align:center;"><button class="bsm bsm-w" onclick="finTogglePago('${x.pedidoId}',${x.numParcela},${x.valor},new Date('${vencIso}'),true)">✅ Marcar pago</button></td></tr>`;
+      h+=`<tr style="border-bottom:1px solid var(--stripe);"><td style="padding:6px;">${fD(lcData10(x.data_vencimento))}</td><td style="padding:6px;">${nome(x)}</td><td style="padding:6px;text-align:center;">${(x.canal||'').toUpperCase()}</td><td style="padding:6px;text-align:right;">${fmtBRL(lcValorEf(x))}</td><td style="padding:6px;text-align:center;color:#e67e22;">🟡 Em aberto</td><td style="padding:6px;text-align:center;">${btn(x,false)}</td></tr>`;
     });
     h+='</tbody></table></div>';
     fluxoDiv.innerHTML=resumoFluxo+h;
   }
 
-  // TABELA DE PARCELAS DO PERÍODO SELECIONADO (com baixa manual)
-  let listaParc=parcelasDoMes.slice().sort((a,b)=>a.venc-b.venc);
-  if(statusFiltro) listaParc=listaParc.filter(x=>finStatusParcela(x.pedidoId,x.numParcela,x.venc)===statusFiltro);
-  if(busca) listaParc=listaParc.filter(x=>{
-    const c=x.pedido.cliente||{};
-    return ((c.razao||'')+' '+(c.fantasia||'')).toLowerCase().includes(busca);
-  });
+  // TABELA DO PERÍODO SELECIONADO (com baixa manual)
+  const mapSt={previsto:'aberto',atrasado:'atrasado',pago:'pago'};
+  let lista=rec.filter(x=>{ const st=lcStatusEf(x); return st==='pago'?noMes(lcDataCaixa(x)):noMes(lcData10(x.data_vencimento)); })
+    .sort((a,b)=>lcDataCaixa(a).localeCompare(lcDataCaixa(b)));
+  if(statusFiltro) lista=lista.filter(x=>mapSt[lcStatusEf(x)]===statusFiltro);
+  if(busca) lista=lista.filter(x=>((x.contraparte||'')+' '+(x.descricao||'')+' '+(x.documento||'')).toLowerCase().includes(busca));
   const parcDiv=document.getElementById('fr-parcelas');
-  if(!listaParc.length){
-    parcDiv.innerHTML='<div class="empty"><p>Nenhuma parcela encontrada para os filtros selecionados.</p></div>';
+  if(!lista.length){
+    parcDiv.innerHTML='<div class="empty"><p>Nenhuma receita encontrada para os filtros selecionados.</p></div>';
   } else {
-    const fL={pix:'PIX',transferencia:'Transf.',boleto:'Boleto',cartao:'Cartão'};
-    let h='<div class="tbl-scroll"><table style="width:100%;border-collapse:collapse;font-size:11px;min-width:760px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:6px;text-align:left;">Origem</th><th style="padding:6px;text-align:left;">Cliente / Descrição</th><th style="padding:6px;text-align:center;">Canal</th><th style="padding:6px;text-align:center;">Parcela</th><th style="padding:6px;text-align:center;">Vencimento</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;text-align:center;">Forma</th><th style="padding:6px;text-align:center;">Situação</th><th style="padding:6px;text-align:center;">Ação</th></tr></thead><tbody>';
-    listaParc.forEach(x=>{
-      const st=finStatusParcela(x.pedidoId,x.numParcela,x.venc);
-      let stLbl={pago:'🟢 Pago',atrasado:'🔴 Atrasado',aberto:'🟡 Em aberto',cancelado:'⚪ Cancelado'}[st]||st;
-      { const _au=(!finParcelasStatus[x.pedidoId+'#'+x.numParcela])?finPagoAuto(x.pedidoId,x.numParcela):null; if(_au&&st==='pago') stLbl+=` <span style="font-size:9px;color:var(--txt-mid);">auto · ${_au.orig}${_au.data?' · '+new Date(String(_au.data).slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):''}</span>`; }
-      const c=x.pedido.cliente||{};
-      const vencIso=x.venc.toISOString();
-      const acao= st==='pago'
-        ? `<button class="bsm bsm-w" onclick="finTogglePago('${x.pedidoId}',${x.numParcela},${x.valor},new Date('${vencIso}'),false)">Reabrir</button>`
-        : `<button class="bsm bsm-w" onclick="finTogglePago('${x.pedidoId}',${x.numParcela},${x.valor},new Date('${vencIso}'),true)">✅ Marcar pago</button>`;
-      const origem = x.pedido.manual ? '📝 Manual' : x.pedidoId;
-      h+=`<tr style="border-bottom:1px solid var(--stripe);"><td style="padding:6px;">${origem}</td><td style="padding:6px;">${c.razao||c.fantasia||'—'}</td><td style="padding:6px;text-align:center;">${(x.pedido.cType||'').toUpperCase()}</td><td style="padding:6px;text-align:center;">${x.numParcela}/${x.pedido.faturamento.parcelas}</td><td style="padding:6px;text-align:center;">${formatDate(x.venc)}</td><td style="padding:6px;text-align:right;">${fmtBRL(x.valor)}</td><td style="padding:6px;text-align:center;">${fL[x.forma]||x.forma||'—'}</td><td style="padding:6px;text-align:center;">${stLbl}</td><td style="padding:6px;text-align:center;">${acao}</td></tr>`;
+    let h='<div class="tbl-scroll"><table style="width:100%;border-collapse:collapse;font-size:11px;min-width:760px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:6px;text-align:left;">Origem</th><th style="padding:6px;text-align:left;">Cliente / Descrição</th><th style="padding:6px;text-align:center;">Canal</th><th style="padding:6px;text-align:center;">Vencimento</th><th style="padding:6px;text-align:center;">Pago em</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;text-align:left;">Categoria</th><th style="padding:6px;text-align:center;">Situação</th><th style="padding:6px;text-align:center;">Ação</th></tr></thead><tbody>';
+    lista.forEach(x=>{
+      const st=lcStatusEf(x);
+      const stLbl={pago:'🟢 Pago',atrasado:'🔴 Atrasado',previsto:'🟡 Em aberto'}[st]||st;
+      const cat=x.a_classificar?'<span style="color:#b9770e;">a classificar</span>':(LC_CAT_REC[x.categoria]||x.categoria||'—');
+      const dp=lcData10(x.data_pagamento)||lcData10(x.data_credito);
+      h+=`<tr style="border-bottom:1px solid var(--stripe);"><td style="padding:6px;">${LC_ORIG[x.origem]||x.origem}</td><td style="padding:6px;">${nome(x)}${x.contraparte&&x.descricao?`<div style="font-size:9px;color:var(--txt-mid);">${x.descricao}</div>`:''}</td><td style="padding:6px;text-align:center;">${(x.canal||'').toUpperCase()}</td><td style="padding:6px;text-align:center;">${fD(lcData10(x.data_vencimento))}</td><td style="padding:6px;text-align:center;">${st==='pago'?fD(dp):'—'}</td><td style="padding:6px;text-align:right;">${fmtBRL(lcValorEf(x))}</td><td style="padding:6px;">${cat}</td><td style="padding:6px;text-align:center;">${stLbl}${x.conciliado?' <span title="Confirmado no extrato do C6" style="font-size:9px;color:var(--txt-mid);">· C6 ✓</span>':''}</td><td style="padding:6px;text-align:center;">${btn(x,st==='pago')}</td></tr>`;
     });
     h+='</tbody></table></div>';
     parcDiv.innerHTML=h;
   }
+}
+// Baixa / reabertura de uma receita direto na base única
+async function lcMarcarPago(id,pago){
+  const x=lcTodos.find(r=>r.id===id); if(!x) return;
+  try{
+    if(id.startsWith('R:')&&x.origem_ref&&x.parcela){
+      // parcela de pedido ou receita manual: a baixa continua gravada na origem e a base se atualiza a partir dela
+      await finTogglePago(x.origem_ref,Number(x.parcela),Number(x.valor),new Date((lcData10(x.data_vencimento)||chIso(new Date()))+'T12:00:00'),pago);
+      return;
+    }
+    const hoje=chIso(new Date());
+    await dbCall('update','lancamentos',{data:pago?{status:'pago',data_pagamento:hoje,valor_pago:x.valor,atualizado_por:CU.user,atualizado_em:new Date().toISOString()}:{status:'previsto',data_pagamento:null,valor_pago:null,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},filters:{id}});
+    showToast(pago?'Marcado como pago':'Reaberto',true);
+    _lcSyncTs=0; await renderFinReceitas(true);
+  }catch(e){ showToast('Erro: '+e.message); }
 }
 // ── RECEITAS MANUAIS (eventos, comissões, outras — fora do fluxo de pedidos) ──
 let finManuaisCache=[];
@@ -12430,7 +12448,7 @@ async function salvarFinManual(){
     }, onConflict:'id'});
     showToast('Receita manual salva',true);
     closeModal('modal-fin-manual');
-    await renderFinReceitas();
+    _lcSyncTs=0; await renderFinReceitas(true);
   }catch(e){ showToast('Erro: '+e.message); }
 }
 async function excluirFinManual(id){
@@ -12438,7 +12456,7 @@ async function excluirFinManual(id){
   try{
     await dbCall('update','financeiro_receitas_manuais',{data:{excluido:true,updated_at:new Date().toISOString()},filters:{id}});
     showToast('Removida',true);
-    await renderFinReceitas();
+    _lcSyncTs=0; await renderFinReceitas(true);
   }catch(e){ showToast('Erro: '+e.message); }
 }
 function renderFinManuaisLista(){
@@ -13918,6 +13936,7 @@ async function renderFinDashboard(){
     carregarFinConfig(),carregarFinArmaz(),carregarFinLotes(),carregarFinLoteItens(),carregarFinCustos(),
     carregarFdbEstoque(),carregarFinPedidoScp()
   ]);
+  await lcGarantir();
   const ano=parseInt(document.getElementById('fdb-ano').value)||new Date().getFullYear();
   const mes=parseInt(document.getElementById('fdb-mes').value)||new Date().getMonth()+1;
   const cmvPorRotulo=finCustoMedioPorRotulo();
@@ -13930,21 +13949,10 @@ async function renderFinDashboard(){
     return s+(parseFloat(r.quantidade_atual)||0)*cmv.cmvFinal;
   },0);
 
-  // A Receber em aberto — todas as parcelas de pedidos + receitas manuais, não pagas, qualquer vencimento
+  // A Receber / A Pagar em aberto — vêm da base única de lançamentos (já conciliada com o C6)
+  const aReceberAberto=lcCache.filter(x=>x.tipo==='receita'&&x.status==='previsto'&&(!finDashCanal||x.canal===finDashCanal)).reduce((s,x)=>s+lcValorEf(x),0);
+  const aPagarAberto=lcCache.filter(x=>x.tipo==='despesa'&&x.status==='previsto'&&(!finDashCanal||x.canal===finDashCanal)).reduce((s,x)=>s+lcValorEf(x),0);
   let pedidosTodos=(pedidosCache||[]).filter(p=>!p.deletedAt&&(p.status==='fechado'||p.blingId)&&p.faturamento&&p.faturamento.data);
-  const manuaisTodos=(finManuaisCache||[]).map(finManualToPseudoPedido);
-  let baseParcelas=pedidosTodos.concat(manuaisTodos);
-  if(finDashCanal) baseParcelas=baseParcelas.filter(p=>p.cType===finDashCanal);
-  let todasParcelas=[]; baseParcelas.forEach(p=>{ todasParcelas=todasParcelas.concat(finGetParcelas(p)); });
-  const aReceberAberto=todasParcelas.filter(x=>finStatusParcela(x.pedidoId,x.numParcela,x.venc)!=='pago').reduce((s,x)=>s+x.valor,0);
-
-  // A Pagar em aberto — despesas não pagas (qualquer vencimento) + comissões do mês selecionado não pagas
-  const aPagarDespesas=(finDespesasCache||[]).filter(d=>d.status!=='pago'&&(!finDashCanal||d.canal===finDashCanal)).reduce((s,d)=>s+(parseFloat(d.valor)||0),0);
-  const comissoesLinhasMes=finComissoesParaPagamento(ano,mes);
-  const aPagarComissoes=(finDashCanal?comissoesLinhasMes.filter(l=>l.canal===finDashCanal):comissoesLinhasMes)
-    .filter(l=>finComissaoStatus(finComissaoChave(l.beneficiario,l.canal,l.tipo+(l.subordinado||''),l._ano,l._mes))!=='pago')
-    .reduce((s,l)=>s+l.valorComissao,0);
-  const aPagarAberto=aPagarDespesas+aPagarComissoes;
 
   kpiDiv.innerHTML=`
     <div class="dc wine" style="cursor:pointer;" onclick="abrirFdbDetalhe('receita',${ano},${mes})"><span class="dc-n">${fmtBRL(apuracao.faturamento)}</span><div class="dc-l">FATURAMENTO ${MESES[mes-1].toUpperCase()}</div></div>
@@ -14160,30 +14168,15 @@ async function abrirFdbDetalhe(tipo,ano,mes){
     linhas=Object.entries(porCanal).map(([k,v])=>['Vendas '+k,v]);
     if(totalManuais) linhas.push(['Receitas manuais (eventos/comissões/outras)',totalManuais]);
   } else if(tipo==='areceber'){
-    let pedidosTodos=(pedidosCache||[]).filter(p=>!p.deletedAt&&(p.status==='fechado'||p.blingId)&&p.faturamento&&p.faturamento.data);
-    const manuaisTodos=(finManuaisCache||[]).map(finManualToPseudoPedido);
-    let base=pedidosTodos.concat(manuaisTodos);
-    if(finDashCanal) base=base.filter(p=>p.cType===finDashCanal);
-    let todasParcelas=[]; base.forEach(p=>{ todasParcelas=todasParcelas.concat(finGetParcelas(p)); });
-    const abertas=todasParcelas.filter(x=>finStatusParcela(x.pedidoId,x.numParcela,x.venc)!=='pago');
+    const abertas=lcCache.filter(x=>x.tipo==='receita'&&x.status==='previsto'&&(!finDashCanal||x.canal===finDashCanal));
     const porFaixa={'Atrasado':0,'Próximos 30 dias':0,'Depois de 30 dias':0};
-    const hoje=new Date(); hoje.setHours(0,0,0,0); const lim=new Date(hoje); lim.setDate(lim.getDate()+30);
-    abertas.forEach(x=>{
-      if(x.venc<hoje) porFaixa['Atrasado']+=x.valor;
-      else if(x.venc<=lim) porFaixa['Próximos 30 dias']+=x.valor;
-      else porFaixa['Depois de 30 dias']+=x.valor;
-    });
+    const hojeI=chIso(new Date()); const l30=new Date(); l30.setDate(l30.getDate()+30); const limI=chIso(l30);
+    abertas.forEach(x=>{ const v=lcData10(x.data_vencimento)||hojeI; const val=lcValorEf(x);
+      if(v<hojeI) porFaixa['Atrasado']+=val; else if(v<=limI) porFaixa['Próximos 30 dias']+=val; else porFaixa['Depois de 30 dias']+=val; });
     linhas=Object.entries(porFaixa);
   } else if(tipo==='apagar'){
-    const despAbertas=(finDespesasCache||[]).filter(d=>d.status!=='pago'&&(!finDashCanal||d.canal===finDashCanal));
     const porCat={};
-    const catL={frete:'Frete',imposto:'Imposto',custo_fixo:'Custo Fixo',custo_variavel:'Custo Variável',evento:'Evento',outro:'Outro'};
-    despAbertas.forEach(d=>{ const k=catL[d.categoria]||d.categoria; porCat[k]=(porCat[k]||0)+(parseFloat(d.valor)||0); });
-    const {linhas:comissoesLinhas}=finComissoesDoMes(ano,mes);
-    const comAberto=(finDashCanal?comissoesLinhas.filter(l=>l.canal===finDashCanal):comissoesLinhas)
-      .filter(l=>finComissaoStatus(finComissaoChave(l.beneficiario,l.canal,l.tipo+(l.subordinado||''),ano,mes))!=='pago')
-      .reduce((s,l)=>s+l.valorComissao,0);
-    if(comAberto) porCat['Comissões (mês selecionado)']=comAberto;
+    lcCache.filter(x=>x.tipo==='despesa'&&x.status==='previsto'&&(!finDashCanal||x.canal===finDashCanal)).forEach(x=>{ const k=LC_CAT_DESP[x.categoria]||x.categoria||'Outra despesa'; porCat[k]=(porCat[k]||0)+lcValorEf(x); });
     linhas=Object.entries(porCat);
   }
   const total=linhas.reduce((s,[,v])=>s+v,0);
