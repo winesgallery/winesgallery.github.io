@@ -5182,7 +5182,7 @@ async function dbSaveAudit(entry){
     await dbCall('insert','auditoria',{data:{
       usuario_login:entry.user,usuario_nome:entry.userName,usuario_role:entry.role,
       acao:entry.action,descricao:entry.desc,pedido_id:entry.pedidoId||null,
-      criado_em:entry.ts||new Date().toISOString()
+      ts:entry.ts||new Date().toISOString()
     }});
   }catch(e){ /* silencioso, audit local já salvou */ }
 }
@@ -11120,9 +11120,9 @@ async function renderAudit(){
   document.getElementById('audit-list').innerHTML='<div style="padding:12px;color:var(--txt-mid);font-size:12px;">Carregando auditoria do servidor...</div>';
   let log=[];
   try{
-    const rows=await dbCall('select','auditoria',{select:'*',order:'id.desc'});
+    const rows=await dbCall('select','auditoria',{select:'*',order:'ts.desc'});
     log=(rows||[]).map(r=>({
-      ts:r.criado_em||'', user:r.usuario_login, userName:r.usuario_nome,
+      ts:r.ts||'', user:r.usuario_login, userName:r.usuario_nome,
       role:r.usuario_role, action:r.acao, desc:r.descricao, pedidoId:r.pedido_id||''
     }));
   }catch(e){
