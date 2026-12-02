@@ -4800,7 +4800,7 @@ async function cobSalvarBaixa(){
       const upd={status:'paga',pago_em:data,valor_pago:x.valor,origem_baixa:'manual',baixa_manual:true,comprovante_url:comp,atualizado_por:CU.user,atualizado_em:agora};
       if(x.row) await dbCall('update','pedido_boletos',{data:upd,filters:{id:x.row.id}});
       else await dbCall('insert','pedido_boletos',{data:Object.assign({pedido_id:pid,parcela,total_parcelas:x.total,vencimento:x.venc,valor:x.valor},upd)});
-      await cobSyncParcelaReceitas(pid,x,true,data);
+      await cobSyncParcelaReceitas(pid,x,true,data,true);
       fluxoHist(pid,'pagamento','Parcela '+parcela+'/'+x.total+' marcada como paga (manual)');
     }
     try{ audit('editar','Pagamento confirmado'+(parcela?' (parcela '+parcela+')':''),pid); }catch(e){}
@@ -4814,14 +4814,15 @@ async function cobDesfazer(pid,parcela){
     const x=cobParcelas(p).find(y=>y.n===parcela);
     if(x&&x.row){
       await dbCall('update','pedido_boletos',{data:{status:'aberto',pago_em:null,valor_pago:null,origem_baixa:null,baixa_manual:false,comprovante_url:null,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},filters:{id:x.row.id}});
-      await cobSyncParcelaReceitas(pid,x,false);
+      await cobSyncParcelaReceitas(pid,x,false,null,true);
       fluxoHist(pid,'pagamento','Parcela '+parcela+' reaberta por '+CU.user);
     }
     await carregarFluxo(); renderFinCob(); showToast('Reaberto',true);
   }catch(e){ showToast('Erro: '+e.message); }
 }
 // mantém o módulo Receitas & Fluxo de Caixa em dia
-async function cobSyncParcelaReceitas(pid,x,pago,dataPag){
+async function cobSyncParcelaReceitas(pid,x,pago,dataPag,viaLedger){
+  try{ if(viaLedger) await lcBaixaLedger(pid,x.n,pago,dataPag,x.valor); }catch(e){ console.warn('baixa na base não gravada:',e.message); }
   try{
     await dbCall('upsert','financeiro_parcelas',{data:{pedido_id:pid,numero_parcela:x.n,valor:x.valor,data_vencimento:x.venc,status:pago?'pago':'aberto',data_pagamento:pago?(dataPag||new Date().toISOString().slice(0,10)):null,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},onConflict:'pedido_id,numero_parcela'});
   }catch(e){ console.warn('financeiro_parcelas não atualizada:',e.message); }
@@ -11738,19 +11739,21 @@ function lcDesejados(){
       const au=!rec?finPagoAuto(x.pedidoId,x.numParcela):null;
       const br=(boletosCache[x.pedidoId]||[]).find(b=>Number(b.parcela)===Number(x.numParcela));
       const venc=(br&&lcData10(br.vencimento))||chIso(x.venc);
-      const pago=stx==='pago';
+      const prevL=ant.get('R:'+x.pedidoId+':'+x.numParcela);
+      const fixo=!!(prevL&&prevL.baixa_ledger===true&&prevL.status==='pago');
+      const pago=fixo||stx==='pago';
       const cli=p.cliente||{};
       out.push({id:'R:'+x.pedidoId+':'+x.numParcela,tipo:'receita',origem:p.manual?'manual':'pedido',origem_ref:x.pedidoId,pedido_id:p.manual?null:x.pedidoId,parcela:x.numParcela,
         descricao:p.manual?(cli.razao||'Receita manual'):('Pedido '+x.pedidoId+' · parcela '+x.numParcela+'/'+np),
         contraparte:cli.razao||cli.fantasia||null,documento:p.manual?null:(cobDoc(p)||null),
         categoria:p.manual?(p.categoria||'outro'):'vendas',subcategoria:null,canal:p.cType||null,valor:x.valor,
         data_competencia:lcData10(p.faturamento.data),data_vencimento:venc,
-        data_pagamento:pago?(lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||null):null,
-        data_credito:pago?(lcData10(br&&br.data_credito)||lcData10((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).data_credito)||null):null,
-        valor_pago:pago?((au&&au.valor!=null&&Number(au.valor)>0)?Math.min(Number(au.valor),x.valor):x.valor):null,
+        data_pagamento:fixo?lcData10(prevL.data_pagamento):(pago?(lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||null):null),
+        data_credito:fixo?(lcData10(prevL.data_credito)||null):pago?(lcData10(br&&br.data_credito)||lcData10((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).data_credito)||null):null,
+        valor_pago:fixo?(prevL.valor_pago!=null?Number(prevL.valor_pago):x.valor):(pago?((au&&au.valor!=null&&Number(au.valor)>0)?Math.min(Number(au.valor),x.valor):x.valor):null),
         numero_boleto:((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).numero_boleto)||(br&&lcNum(br.nosso_numero||br.linha_digitavel))||null,
         status:pago?'pago':(stx==='cancelado'?'cancelado':'previsto'),a_classificar:false});
-      const extra=pago&&au&&au.valor!=null?Math.round((Number(au.valor)-x.valor)*100)/100:0;
+      const extra=!fixo&&pago&&au&&au.valor!=null?Math.round((Number(au.valor)-x.valor)*100)/100:0;
       if(extra>0.009){
         const dp=lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||venc;
         out.push({id:'J:R:'+x.pedidoId+':'+x.numParcela,tipo:'receita',origem:'juros',origem_ref:x.pedidoId,pedido_id:p.manual?null:x.pedidoId,parcela:x.numParcela,
@@ -11802,7 +11805,7 @@ async function lcSincronizar(){
   des.forEach(n=>{ const o=atuais.get(n.id); if(!o||!lcIgual(o,n)||o.excluido){ mudar.push(Object.assign({},n,{excluido:false,atualizado_por:CU.user,atualizado_em:agora,criado_por:o?(o.criado_por||null):CU.user})); } });
   for(let i=0;i<mudar.length;i+=100){ await dbCall('upsert','lancamentos',{data:lcUniforme(mudar.slice(i,i+100)),onConflict:'id'}); }
   // fontes que deixaram de existir (pedido cancelado, despesa excluída) saem da base
-  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:')||(x.id.startsWith('CM:')&&x.status!=='pago'))&&!ids.has(x.id));
+  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:')||(x.id.startsWith('CM:')&&x.status!=='pago'))&&!ids.has(x.id)&&!(x.id.startsWith('J:')&&(atuais.get(x.id.slice(2))||{}).baixa_ledger===true));
   for(const o of orfaos){ await dbCall('update','lancamentos',{data:{excluido:true,atualizado_por:CU.user,atualizado_em:agora},filters:{id:o.id}}); }
   return {gravados:mudar.length,removidos:orfaos.length};
 }
@@ -12125,7 +12128,7 @@ async function lcReconciliarCreditos(){
 async function lcBaixarParcela(p,o){
   const agora=new Date().toISOString(), cand=o.cand||null;
   await dbCall('upsert','financeiro_parcelas',{data:{pedido_id:p.pedido_id,numero_parcela:p.parcela,valor:p.valor,data_vencimento:lcData10(p.data_vencimento),status:'pago',data_pagamento:o.data,atualizado_por:CU.user,atualizado_em:agora},onConflict:'pedido_id,numero_parcela'});
-  const upd={status:'pago',data_pagamento:o.data,valor_pago:p.valor,atualizado_por:CU.user,atualizado_em:agora};
+  const upd={status:'pago',data_pagamento:o.data,valor_pago:p.valor,baixa_ledger:true,atualizado_por:CU.user,atualizado_em:agora};
   if(cand){ upd.data_credito=lcData10(cand.data_credito)||null; upd.conciliado=!!cand.conciliado; upd.conciliado_ref=cand.conciliado_ref||null; upd.observacoes='Conciliado com '+(LC_ORIG[cand.origem]||cand.origem)+' pago em '+chBR(lcData10(cand.data_pagamento)); }
   else upd.observacoes='Pago por outro meio (baixa em lote por '+CU.user+')';
   await dbCall('update','lancamentos',{data:upd,filters:{id:p.id}});
@@ -12270,10 +12273,18 @@ function finStatusParcela(pedidoId,numParcela,venc){
   if(v<hoje) return 'atrasado';
   return 'aberto';
 }
-// Baixa de pagamento manual — grava em financeiro_parcelas (upsert por pedido_id+numero_parcela)
+// Fase 4A: a baixa é gravada primeiro na base única (lancamentos); financeiro_parcelas fica só como espelho
+async function lcBaixaLedger(pedidoId,num,pago,data,valor){
+  const agora=new Date().toISOString(), id='R:'+pedidoId+':'+num;
+  const d=pago?{status:'pago',data_pagamento:data||chIso(new Date()),valor_pago:valor,baixa_ledger:true,excluido:false,atualizado_por:CU.user,atualizado_em:agora}
+              :{status:'previsto',data_pagamento:null,valor_pago:null,data_credito:null,baixa_ledger:false,atualizado_por:CU.user,atualizado_em:agora};
+  await dbCall('update','lancamentos',{data:d,filters:{id}});
+}
+// Baixa de pagamento manual — grava na base única e espelha em financeiro_parcelas
 async function finTogglePago(pedidoId,numParcela,valor,vencDate,marcarPago){
   try{
     const vencISO=vencDate.toISOString().slice(0,10);
+    await lcBaixaLedger(pedidoId,numParcela,marcarPago,chIso(new Date()),valor);
     await dbCall('upsert','financeiro_parcelas',{data:{
       pedido_id:pedidoId, numero_parcela:numParcela, valor:valor,
       data_vencimento:vencISO,
