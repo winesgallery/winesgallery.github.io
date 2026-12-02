@@ -285,6 +285,18 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 .sb-sec.sb-tog::after{content:'▾';font-size:10px;transition:transform .15s;}
 .sb-sec.sb-tog.sb-closed::after{transform:rotate(-90deg);}
 .ni.grp-hidden{display:none !important;}
+
+/* ── Módulo Financeiro: menu lateral próprio ── */
+.sidebar.fm-on{--wine:#15332d;--wine2:#1f4a41;}
+.fm-head{display:flex;align-items:center;gap:10px;padding:4px 16px 10px;}
+.fm-ico{font-size:22px;line-height:1;}
+.fm-t{font-size:17px;font-weight:700;color:var(--gold);line-height:1.1;}
+.fm-s{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold-light);opacity:.75;}
+.fm-back{margin:0 12px 6px;padding:7px 10px;font-size:11px;color:var(--gold-light);border:1px solid var(--wine2);border-radius:6px;cursor:pointer;}
+.fm-back:hover{background:var(--wine2);color:var(--white);}
+.fm-sec{font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold);opacity:.85;padding:14px 16px 4px;}
+.fm-enter{display:flex;align-items:center;justify-content:space-between;margin:6px 12px 10px;padding:10px 12px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;font-weight:700;cursor:pointer;}
+.fm-enter:hover{background:var(--gold);color:var(--wine);}
 @media(max-width:700px){
   :root{--sw:0px;}
   .ni.grp-hidden{display:flex !important;}
@@ -292,7 +304,9 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
   .sb-logo{padding:8px 12px;flex:1;}
   .sb-logo img{max-width:100px;}
   .sb-nav{display:flex;flex-direction:row;flex-wrap:wrap;padding:4px 8px;width:100%;overflow-x:auto;}
-  .sb-sec{display:none;}
+  .sb-sec,.fm-sec,.fm-head{display:none;}
+  .fm-enter{margin:4px 8px;padding:6px 10px;font-size:11px;}
+  .fm-back{margin:0 8px;}
   .ni{padding:7px 10px;border-left:none;border-bottom:3px solid transparent;font-size:11px;}
   .ni:hover,.ni.active{border-bottom-color:var(--gold);border-left:none;}
   .ni svg{display:none;}
@@ -346,7 +360,7 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <img id="sb-logo" alt="Wine's Gallery">
       <div class="bsub">MG IMPORTADORA E DISTRIBUIDORA</div>
     </div>
-    <nav class="sb-nav">
+    <nav class="sb-nav" id="main-nav">
       <div class="sb-sec" data-key="visao">Visão Geral</div>
       <div class="ni active" id="nav-dash" onclick="showPage('dash')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Pedidos
@@ -425,38 +439,6 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div class="ni" id="nav-docs-vendedor" onclick="showPage('docs-vendedor')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>NF e boletos ao vendedor
       </div>
-            <div class="sb-sec" id="sb-fv" style="display:none;" data-key="fin-visao">Fin · Visão geral</div>
-      <div class="ni" id="nav-fin-hoje" onclick="showPage('fin-hoje')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
-      </div>
-      <div class="ni" id="nav-fin-dashboard" onclick="showPage('fin-dashboard')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 13v4M12 9v8M16 6v11"/></svg>Dashboard Financeiro <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-receitas" onclick="showPage('fin-receitas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="sb-sec" id="sb-fr" style="display:none;" data-key="fin-receber">Fin · Receber</div>
-      <div class="ni" id="nav-fin-cobranca" onclick="showPage('fin-cobranca')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cobrança
-      </div>
-      <div class="sb-sec" id="sb-fp" style="display:none;" data-key="fin-pagar">Fin · Pagar</div>
-      <div class="ni" id="nav-fin-pagamentos" onclick="showPage('fin-pagamentos')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos C6
-      </div>
-      <div class="ni" id="nav-fin-despesas" onclick="showPage('fin-despesas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Despesas &amp; Custos <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-frete" onclick="showPage('fin-frete')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete a conciliar
-      </div>
-      <div class="sb-sec" id="sb-fb" style="display:none;" data-key="fin-banco">Fin · Banco</div>
-      <div class="ni" id="nav-fin-lanc" onclick="showPage('fin-lanc')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos (base única) <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="sb-sec" id="sb-ff" style="display:none;" data-key="fin-fiscal">Fin · Fiscal</div>
-      <div class="ni" id="nav-fin-nf" onclick="showPage('fin-nf')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Notas Fiscais
-      </div>
 <div class="sb-sec" id="sb-adm" style="display:none;" data-key="administracao">Administração</div>
       <div class="ni" id="nav-aprovacoes" onclick="showPage('aprovacoes')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Aprovações <span id="nav-aprov-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
@@ -521,6 +503,43 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Recursos Humanos <span class="rpill rp-a">ADM</span>
       </div>
     </nav>
+    <nav class="sb-nav" id="fm-nav" style="display:none;">
+      <div class="fm-head"><div class="fm-ico">💰</div><div><div class="fm-t">Financeiro</div><div class="fm-s">Módulo</div></div></div>
+      <div class="fm-back" onclick="finModuloSair()">← Voltar ao sistema</div>
+      <div class="fm-sec" id="sb-fv" style="display:none;">Visão geral</div>
+      <div class="ni" id="nav-fin-hoje" onclick="showPage('fin-hoje')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
+      </div>
+      <div class="ni" id="nav-fin-dashboard" onclick="showPage('fin-dashboard')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 13v4M12 9v8M16 6v11"/></svg>Dashboard Financeiro <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="ni" id="nav-fin-receitas" onclick="showPage('fin-receitas')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="fm-sec" id="sb-fr" style="display:none;">Receber</div>
+      <div class="ni" id="nav-fin-cobranca" onclick="showPage('fin-cobranca')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cobrança
+      </div>
+      <div class="fm-sec" id="sb-fp" style="display:none;">Pagar</div>
+      <div class="ni" id="nav-fin-pagamentos" onclick="showPage('fin-pagamentos')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos C6
+      </div>
+      <div class="ni" id="nav-fin-despesas" onclick="showPage('fin-despesas')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Despesas &amp; Custos <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="ni" id="nav-fin-frete" onclick="showPage('fin-frete')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete a conciliar
+      </div>
+      <div class="fm-sec" id="sb-fb" style="display:none;">Banco</div>
+      <div class="ni" id="nav-fin-lanc" onclick="showPage('fin-lanc')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos (base única) <span class="rpill rp-a">ADM</span>
+      </div>
+      <div class="fm-sec" id="sb-ff" style="display:none;">Fiscal</div>
+      <div class="ni" id="nav-fin-nf" onclick="showPage('fin-nf')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Notas Fiscais
+      </div>
+    </nav>
+    <div class="fm-enter" id="fm-enter" style="display:none;" onclick="finModuloAbrir()"><span>💰 Financeiro</span><span>→</span></div>
     <div class="sb-foot">
       <div class="sb-user" id="sb-user"></div>
       <div style="font-size:9px;color:var(--txt-mid);margin-bottom:7px;"><span class="sdot" id="sdot"></span> <span id="slbl">Local</span></div>
@@ -6526,6 +6545,31 @@ function menuPermitido(k){
   if(g&&k==='aprovacoes'&&!ehVisaoTotal())return true;
   return permissoesCache[CU?.user]?.[k]===true;
 }
+// ── Módulo Financeiro: troca o menu lateral inteiro (como um sistema dentro do sistema) ──
+const FM_KEYS=['fin-hoje','fin-dashboard','fin-receitas','fin-cobranca','fin-pagamentos','fin-despesas','fin-frete','fin-lanc','fin-nf'];
+let FM_ON=false, FM_VOLTAR='dash';
+function finModuloPodeVer(){ return CU?.role==='admin' || FM_KEYS.some(k=>menuPermitido(k)); }
+function finModuloMostrar(on){
+  const mn=document.getElementById('main-nav'), fn=document.getElementById('fm-nav'), en=document.getElementById('fm-enter'), sb=document.querySelector('.sidebar');
+  if(!mn||!fn) return;
+  FM_ON=on;
+  mn.style.display=on?'none':''; fn.style.display=on?'':'none';
+  if(en) en.style.display=on?'none':(finModuloPodeVer()?'flex':'none');
+  if(sb) sb.classList.toggle('fm-on',on);
+  const t=document.querySelector('.topbar-t'), st=document.querySelector('.topbar-s');
+  if(t) t.textContent=on?"Wine's Gallery · Financeiro":"Wine's Gallery";
+  if(st) st.textContent=on?'Receber, pagar, banco e fiscal em um só lugar':'Importadora de Vinhos Boutique e de Rótulos Exclusivos';
+}
+function finModuloAbrir(){
+  const k=FM_KEYS.find(k=>menuPermitido(k)||CU?.role==='admin'); if(!k) return;
+  showPage(k);
+}
+function finModuloSair(){ showPage(FM_VOLTAR||'dash'); }
+function finModuloSync(name){
+  const dentro=String(name).indexOf('fin-')===0;
+  if(!dentro) FM_VOLTAR=name;
+  if(dentro!==FM_ON) finModuloMostrar(dentro);
+}
 function aplicarMenusAdm(){
   initMenuAcordeao();
   const isAdmin=CU?.role==='admin';
@@ -6544,6 +6588,7 @@ function aplicarMenusAdm(){
   [['sb-fv',['fin-hoje','fin-dashboard','fin-receitas']],['sb-fr',['fin-cobranca']],['sb-fp',['fin-pagamentos','fin-despesas','fin-frete']],['sb-fb',['fin-lanc']],['sb-ff',['fin-nf']]].forEach(([id,ks])=>{
     const el=document.getElementById(id); if(el) el.style.display=(isAdmin||ks.some(k=>menuPermitido(k)))?'block':'none';
   });
+  const fme=document.getElementById('fm-enter'); if(fme&&!FM_ON) fme.style.display=finModuloPodeVer()?'flex':'none';
   const sbp=document.getElementById('sb-plan');
   const planKeys=['plan-home','plano-b2c-consolidado','plano-geral-consolidado','plano-comercial','plano-comercial-consolidado','metas-vendedor'];
   const planVisivel=isAdmin||planKeys.some(k=>menuPermitido(k));
@@ -7731,6 +7776,7 @@ async function tpExcluir(id){
   catch(e){ showToast('Erro: '+e.message); }
 }
 function showPage(name){
+  try{ finModuloSync(name); }catch(e){}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
   document.getElementById('page-'+name).classList.add('active');
