@@ -1553,6 +1553,7 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div style="display:flex;gap:8px;margin-bottom:14px;">
         <button class="ctog" id="ld-tab-status" onclick="ldTab('status')">Status dos pedidos</button>
         <button class="ctog" id="ld-tab-custos" onclick="ldTab('custos')">Custos logísticos</button>
+        <button class="ctog" id="ld-tab-ocorr" onclick="ldTab('ocorr')">⚠ Ocorrências</button>
       </div>
       <div id="ld-body"></div>
     </div>
@@ -1565,6 +1566,7 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
         <button class="ctog" id="log-tab-programado" onclick="logSetTab('programado')">Programado</button>
         <button class="ctog" id="log-tab-caminho" onclick="logSetTab('caminho')">Enviado / em trânsito</button>
         <button class="ctog" id="log-tab-fim" onclick="logSetTab('fim')">Entregue / ocorrência</button>
+        <button class="ctog" id="log-tab-ocorr" onclick="logSetTab('ocorr')">⚠ Com ocorrência</button>
         <button class="ctog" id="log-tab-urgente" onclick="logSetTab('urgente')">⏰ Urgentes</button>
         <button class="ctog" id="log-tab-todos" onclick="logSetTab('todos')">Todos</button>
         <input id="log-search" placeholder="Buscar cliente, pedido ou transportadora…" oninput="renderLogEnvios()" style="padding:6px 10px;border:1.5px solid var(--stripe);border-radius:5px;font-size:12px;min-width:240px;">
@@ -2997,6 +2999,28 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 <label class="mlbl">Observação</label><input class="mfi" id="env-obs" type="text">
 <div id="env-msg" style="font-size:12px;margin-top:6px;"></div>
 <div class="modal-btns"><button class="btn-clr" onclick="closeModal('modal-env')">Cancelar</button><button class="btn-grn" id="env-save" onclick="logSalvarEnvio()" style="padding:9px 18px;">Salvar</button></div></div></div>
+<div class="modal-bg" id="modal-ocor"><div class="modal" style="max-width:660px;width:95vw;max-height:90vh;overflow:auto;"><h3>⚠ Ocorrências do pedido</h3>
+<div id="oc-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div>
+<div id="oc-lista"></div>
+<div id="oc-form">
+<div id="oc-form-tit" style="font-size:12px;font-weight:bold;color:var(--wine);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em;">Nova ocorrência</div>
+<input type="hidden" id="oc-ped"><input type="hidden" id="oc-id">
+<label class="mlbl">Tipo de ocorrência</label><select class="mfi" id="oc-tipo"></select>
+<label class="mlbl">Data da ocorrência</label><input class="mfi" id="oc-data" type="date">
+<label class="mlbl">Garrafas afetadas</label><input class="mfi" id="oc-garr" type="number" min="0" step="1" value="0">
+<label class="mlbl">Valor do prejuízo (R$)</label><input class="mfi" id="oc-valor" type="number" min="0" step="0.01" value="0">
+<label class="mlbl">Descrição (o que aconteceu)</label><textarea class="mfi" id="oc-desc" rows="3" style="resize:vertical;"></textarea>
+<label class="mlbl">Fotos (até 5, 3 MB cada)</label><input class="mfi" id="oc-fotos" type="file" accept="image/*" multiple>
+<div id="oc-fotos-atuais" style="font-size:11px;color:var(--txt-mid);margin:4px 0;"></div>
+<label class="mlbl">Andamento</label><select class="mfi" id="oc-status" onchange="ocToggleResol()"><option value="aberta">Aberta</option><option value="em_tratativa">Em tratativa</option><option value="resolvida">Resolvida</option></select>
+<div id="oc-resol" style="display:none;">
+<label class="mlbl">Como foi resolvido</label><select class="mfi" id="oc-resolucao"></select>
+<label class="mlbl">Valor recuperado (R$) — indenização, crédito etc.</label><input class="mfi" id="oc-recup" type="number" min="0" step="0.01" value="0">
+<label class="mlbl">Observação da resolução</label><input class="mfi" id="oc-resobs" type="text">
+</div>
+<div id="oc-msg" style="font-size:12px;margin-top:6px;"></div>
+</div>
+<div class="modal-btns"><button class="btn-clr" onclick="closeModal('modal-ocor')">Fechar</button><button class="btn-clr" id="oc-novo" onclick="ocNova()" style="display:none;">Nova ocorrência</button><button class="btn-grn" id="oc-save" onclick="ocSalvar()" style="padding:9px 18px;">Salvar</button></div></div></div>
 <div class="modal-bg" id="modal-nf"><div class="modal"><h3>📄 Informar nota fiscal</h3>
 <div id="nf-m-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div>
 <input type="hidden" id="nf-m-ped">
@@ -3182,6 +3206,7 @@ async function carregarFluxo(){
   try{
     const es=await dbCall('select','pedido_envios',{select:'*'}); const me={}; (es||[]).forEach(e=>{me[e.pedido_id]=e;}); enviosCache=me;
   }catch(e){ enviosCache={}; fluxoErros.pedido_envios=e.message; }
+  try{ ocorrCache=(await dbCall('select','pedido_ocorrencias',{select:'*',order:'criado_em.desc'}))||[]; }catch(e){ ocorrCache=[]; fluxoErros.pedido_ocorrencias=e.message; }
   try{ const am=await dbCall('select','pedidos_amostras',{select:'*'}); amostrasCache=(am||[]).filter(a=>a.bling_id); }catch(e){ amostrasCache=[]; }
   try{ const im=await dbCall('select','c6_importacoes',{select:'*',order:'criado_em.desc',limit:1}); c6Ultima=(im&&im[0])||null; }catch(e){ fluxoErros.c6_importacoes=e.message; }
 }
@@ -3558,12 +3583,12 @@ function logPrazoHtml(p){
 }
 function renderLogEnvios(){
   const cont=document.getElementById('log-container'); if(!cont) return;
-  const tabs={programar:['a_programar'],programado:['programado'],caminho:['enviado','em_transito'],fim:['entregue','ocorrencia'],urgente:'u',todos:null};
-  const ok=(p,t)=>t==='todos'?true:t==='urgente'?logUrgente(p):tabs[t].includes(envStatus(p));
+  const tabs={programar:['a_programar'],programado:['programado'],caminho:['enviado','em_transito'],fim:['entregue','ocorrencia'],ocorr:'o',urgente:'u',todos:null};
+  const ok=(p,t)=>t==='todos'?true:t==='urgente'?logUrgente(p):t==='ocorr'?ocAbertas(p.id).length>0:tabs[t].includes(envStatus(p));
   Object.keys(tabs).forEach(t=>{const el=document.getElementById('log-tab-'+t); if(el) el.className='ctog'+(t===logFiltro?' active-all':'');});
   if(!fluxoDisponivel){ cont.innerHTML=fluxoDiagHtml()||'<div class="empty"><p>As tabelas do fluxo não existem no banco.</p></div>'; return; }
   const todos=fluxoItens().filter(p=>!p.deletedAt&&p.blingId&&fluxoCache[p.id]&&fluxoLiberado(p));
-  const nomes={programar:'A programar',programado:'Programado',caminho:'Enviado / em trânsito',fim:'Entregue / ocorrência',urgente:'⏰ Urgentes'};
+  const nomes={programar:'A programar',programado:'Programado',caminho:'Enviado / em trânsito',fim:'Entregue / ocorrência',ocorr:'⚠ Com ocorrência',urgente:'⏰ Urgentes'};
   Object.keys(nomes).forEach(t=>{ const el=document.getElementById('log-tab-'+t); if(el) el.textContent=nomes[t]+' ('+todos.filter(p=>ok(p,t)).length+')'; });
   const q=((document.getElementById('log-search')||{}).value||'').toLowerCase();
   let lista=todos.filter(p=>ok(p,logFiltro));
@@ -3580,7 +3605,7 @@ function renderLogEnvios(){
     const fr=e.frete_status?(e.frete_status==='conciliado'?'<span style="color:#1F5C2E;font-weight:bold;">conciliado</span>':'<span style="color:#7A5200;font-weight:bold;">a conciliar</span>'):'—';
     const nf=(f.nf_pdf_url?`<a class="bsm bsm-w" href="${nfUrl(f.nf_pdf_url)}" target="_blank" rel="noopener" style="text-decoration:none;" title="NF em PDF">NF (PDF)</a> `:'')+(f.nf_xml_url?`<button class="bsm bsm-w" onclick="logBaixar('${nfEsc(nfUrl(f.nf_xml_url))}','NF_${nfEsc(f.nf_numero||'')}_Pedido_${nfEsc(p.id)}.xml')" title="Baixar o XML da NF">XML</button> `:'');
     const tag=p.isAmostra?' <span style="font-size:9px;font-weight:700;padding:0 6px;border-radius:9px;background:#F4EBDD;color:#5E1A33;border:1px solid #C4A265;">Amostra</span>':'';
-    return `<tr style="border-top:1px solid var(--stripe);"><td style="padding:8px;"><strong>${nfEsc(c.razao||'—')}</strong>${tag}<br><span style="font-size:10px;color:var(--txt-mid);">${nfEsc(p.id)} · ${fmtBRL(p.total||0)}</span></td><td style="padding:8px;">${nfEsc(p.vendedorName||p.vendedor||'')}</td><td style="padding:8px;">${logPrazoHtml(p)}</td><td style="padding:8px;font-size:11px;">${nfEsc(ent)||'—'}</td><td style="padding:8px;"><span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:${ENV_COR[st]};">${ENV_ST[st]}</span></td><td style="padding:8px;">${tr}</td><td style="padding:8px;">${fr}</td><td style="padding:8px;white-space:nowrap;">${nf}${podeEvend()&&!p.isAmostra?`<button class="bsm bsm-w" onclick="logBoletos('${nfEsc(p.id)}')">🧾 Boletos</button> `:''}${pode?`<button class="bsm bsm-w" onclick="logAbrir('${nfEsc(p.id)}')">${st==='a_programar'?'Programar':'✎ Atualizar'}</button>`:''}</td></tr>`;
+    return `<tr style="border-top:1px solid var(--stripe);"><td style="padding:8px;"><strong>${nfEsc(c.razao||'—')}</strong>${tag}<br><span style="font-size:10px;color:var(--txt-mid);">${nfEsc(p.id)} · ${fmtBRL(p.total||0)}</span></td><td style="padding:8px;">${nfEsc(p.vendedorName||p.vendedor||'')}</td><td style="padding:8px;">${logPrazoHtml(p)}</td><td style="padding:8px;font-size:11px;">${nfEsc(ent)||'—'}</td><td style="padding:8px;"><span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:${ENV_COR[st]};">${ENV_ST[st]}</span>${ocBadge(p.id)}</td><td style="padding:8px;">${tr}</td><td style="padding:8px;">${fr}</td><td style="padding:8px;white-space:nowrap;">${nf}${podeEvend()&&!p.isAmostra?`<button class="bsm bsm-w" onclick="logBoletos('${nfEsc(p.id)}')">🧾 Boletos</button> `:''}${pode?`<button class="bsm bsm-w" onclick="ocAbrir('${nfEsc(p.id)}')" title="Registrar ou acompanhar ocorrência de transporte">⚠ Ocorrência</button> <button class="bsm bsm-w" onclick="logAbrir('${nfEsc(p.id)}')">${st==='a_programar'?'Programar':'✎ Atualizar'}</button>`:''}</td></tr>`;
   }).join('')+'</tbody></table></div>';
 }
 function logAbrir(pid){
@@ -3628,6 +3653,122 @@ async function logSalvarEnvio(){
     try{ audit('editar','Envio '+ENV_ST[st],pid); }catch(e){}
     closeModal('modal-env'); showToast('Envio salvo!',true); renderLogEnvios();
   }catch(e){ msg.style.color='var(--red)'; msg.textContent='Erro: '+e.message; btn.disabled=false; }
+}
+
+// ══════════════════════════════════════════════
+// OCORRÊNCIAS DE TRANSPORTE (quebra de garrafas, avaria, extravio, atraso…)
+// ══════════════════════════════════════════════
+const OC_TIPOS={quebra:'Quebra de garrafas',avaria:'Avaria / embalagem danificada',violacao:'Violação / carga aberta',extravio:'Extravio / não entregue',atraso:'Atraso na entrega',falta:'Falta / diferença de mercadoria',recusa:'Recusa / cliente ausente',outro:'Outro'};
+const OC_ST={aberta:'Aberta',em_tratativa:'Em tratativa',resolvida:'Resolvida'};
+const OC_COR={aberta:'#FBE4E1;color:#8A2A22',em_tratativa:'#FFF1D0;color:#7A5200',resolvida:'#E3F1E6;color:#1F5C2E'};
+const OC_RES={reposicao:'Reposição enviada ao cliente',indenizacao:'Indenização da transportadora',abatimento:'Abatimento / crédito ao cliente',sem_custo:'Sem custo / sem ação',outro:'Outro'};
+function ocDoPedido(pid){ return (ocorrCache||[]).filter(o=>o.pedido_id===pid); }
+function ocAbertas(pid){ return ocDoPedido(pid).filter(o=>o.status!=='resolvida'); }
+function ocFotos(o){ try{ const f=typeof o.fotos==='string'?JSON.parse(o.fotos):(o.fotos||[]); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+function ocBadge(pid){
+  const t=ocDoPedido(pid); if(!t.length) return '';
+  const ab=t.filter(o=>o.status!=='resolvida').length;
+  const tx=ab?('⚠ '+ab+' ocorrência'+(ab>1?'s':'')+' aberta'+(ab>1?'s':'')):('✔ '+t.length+' ocorrência'+(t.length>1?'s':'')+' resolvida'+(t.length>1?'s':''));
+  return '<br><span onclick="ocAbrir(\''+nfEsc(pid)+'\')" style="cursor:pointer;display:inline-block;margin-top:3px;font-size:10px;font-weight:bold;padding:1px 8px;border-radius:10px;background:'+(ab?OC_COR.aberta:OC_COR.resolvida)+';" title="Ver ocorrências do pedido">'+tx+'</span>';
+}
+function ocPreencherSelects(){
+  const t=document.getElementById('oc-tipo'); if(t&&!t.options.length) t.innerHTML=Object.entries(OC_TIPOS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+  const r=document.getElementById('oc-resolucao'); if(r&&!r.options.length) r.innerHTML=Object.entries(OC_RES).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+}
+function ocToggleResol(){ document.getElementById('oc-resol').style.display=document.getElementById('oc-status').value==='resolvida'?'block':'none'; }
+function ocAbrir(pid){
+  const p=fluxoItem(pid); if(!p) return;
+  ocPreencherSelects();
+  document.getElementById('oc-ped').value=pid;
+  document.getElementById('oc-info').textContent=((p.cliente&&p.cliente.razao)||'')+' · '+pid+((enviosCache[pid]||{}).transportadora?' · '+enviosCache[pid].transportadora:'');
+  const pode=podeLog();
+  document.getElementById('oc-form').style.display=pode?'block':'none';
+  document.getElementById('oc-save').style.display=pode?'':'none';
+  ocNova(); ocRenderLista(pid);
+  document.getElementById('modal-ocor').classList.add('open');
+}
+function ocNova(){
+  const v=(id,x)=>{document.getElementById(id).value=x;};
+  v('oc-id',''); v('oc-tipo','quebra'); v('oc-data',chIso(new Date())); v('oc-garr','0'); v('oc-valor','0'); v('oc-desc','');
+  v('oc-status','aberta'); v('oc-resolucao','reposicao'); v('oc-recup','0'); v('oc-resobs','');
+  document.getElementById('oc-fotos').value=''; document.getElementById('oc-fotos-atuais').innerHTML='';
+  document.getElementById('oc-form-tit').textContent='Nova ocorrência'; document.getElementById('oc-novo').style.display='none';
+  const m=document.getElementById('oc-msg'); m.style.color='var(--txt-mid)'; m.textContent=''; document.getElementById('oc-save').disabled=false;
+  ocToggleResol(); window._ocFotosAtuais=[];
+}
+function ocEditar(id){
+  const o=(ocorrCache||[]).find(x=>x.id===id); if(!o) return;
+  const v=(i,x)=>{document.getElementById(i).value=x==null?'':x;};
+  v('oc-id',o.id); v('oc-tipo',o.tipo); v('oc-data',String(o.data_ocorrencia||'').slice(0,10)); v('oc-garr',o.garrafas||0); v('oc-valor',o.valor_prejuizo||0); v('oc-desc',o.descricao);
+  v('oc-status',o.status); v('oc-resolucao',o.resolucao||'reposicao'); v('oc-recup',o.valor_recuperado||0); v('oc-resobs',o.resolucao_obs);
+  document.getElementById('oc-fotos').value='';
+  window._ocFotosAtuais=ocFotos(o).slice();
+  ocRenderFotosAtuais();
+  document.getElementById('oc-form-tit').textContent='Editar ocorrência'; document.getElementById('oc-novo').style.display='';
+  const m=document.getElementById('oc-msg'); m.style.color='var(--txt-mid)'; m.textContent=''; document.getElementById('oc-save').disabled=false;
+  ocToggleResol();
+  document.getElementById('oc-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function ocRenderFotosAtuais(){
+  const f=window._ocFotosAtuais||[]; const el=document.getElementById('oc-fotos-atuais');
+  el.innerHTML=f.length?('Fotos já anexadas: '+f.map((u,i)=>'<a href="'+nfUrl(u)+'" target="_blank" rel="noopener">foto '+(i+1)+'</a> <span onclick="ocRemoverFoto('+i+')" style="cursor:pointer;color:var(--red);" title="Remover foto">✕</span>').join(' · ')):'';
+}
+function ocRemoverFoto(i){ (window._ocFotosAtuais||[]).splice(i,1); ocRenderFotosAtuais(); }
+function ocRenderLista(pid){
+  const L=ocDoPedido(pid), pode=podeLog(), el=document.getElementById('oc-lista');
+  if(!L.length){ el.innerHTML='<div style="font-size:12px;color:var(--txt-mid);padding:8px 0;">Nenhuma ocorrência registrada neste pedido.</div>'; return; }
+  el.innerHTML=L.map(o=>{
+    const fo=ocFotos(o).map((u,i)=>'<a href="'+nfUrl(u)+'" target="_blank" rel="noopener" style="font-size:11px;">foto '+(i+1)+'</a>').join(' · ');
+    const res=o.status==='resolvida'?('<div style="font-size:11px;margin-top:4px;color:#1F5C2E;">Resolvida: '+nfEsc(OC_RES[o.resolucao]||o.resolucao||'—')+(Number(o.valor_recuperado)>0?' · recuperado '+fmtBRL(o.valor_recuperado):'')+(o.resolucao_obs?' · '+nfEsc(o.resolucao_obs):'')+(o.resolvido_por?' · por '+nfEsc(o.resolvido_por):'')+'</div>'):'';
+    return '<div style="border:1px solid var(--stripe);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--white);">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;"><strong style="font-size:13px;">'+nfEsc(OC_TIPOS[o.tipo]||o.tipo)+'</strong><span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:'+OC_COR[o.status]+';">'+OC_ST[o.status]+'</span></div>'+
+      '<div style="font-size:11px;color:var(--txt-mid);margin-top:3px;">'+cobFmtData(String(o.data_ocorrencia||'').slice(0,10))+' · '+(o.garrafas||0)+' garrafa(s) · prejuízo '+fmtBRL(o.valor_prejuizo||0)+(o.criado_por?' · lançada por '+nfEsc(o.criado_por):'')+'</div>'+
+      (o.descricao?'<div style="font-size:12px;margin-top:5px;white-space:pre-wrap;">'+nfEsc(o.descricao)+'</div>':'')+
+      (fo?'<div style="margin-top:4px;">'+fo+'</div>':'')+res+
+      (pode?'<div style="margin-top:6px;"><button class="bsm bsm-w" onclick="ocEditar(\''+nfEsc(o.id)+'\')">✎ Editar / atualizar</button></div>':'')+'</div>';
+  }).join('');
+}
+async function ocSalvar(){
+  const pid=document.getElementById('oc-ped').value, id=document.getElementById('oc-id').value, msg=document.getElementById('oc-msg'), btn=document.getElementById('oc-save');
+  const val=i=>document.getElementById(i).value.trim();
+  const tipo=val('oc-tipo'), st=val('oc-status'), desc=val('oc-desc'), garr=parseInt(val('oc-garr'))||0, valor=parseFloat(val('oc-valor'))||0, data=val('oc-data');
+  const erro=t=>{ msg.style.color='var(--red)'; msg.textContent=t; };
+  if(!podeLog()){ erro('Sem permissão para registrar ocorrências.'); return; }
+  if(!data){ erro('Informe a data da ocorrência.'); return; }
+  if(desc.length<3){ erro('Descreva o que aconteceu.'); return; }
+  if((tipo==='quebra'||tipo==='falta')&&garr<=0){ erro('Informe quantas garrafas foram afetadas.'); return; }
+  if(garr<0||valor<0){ erro('Garrafas e valores não podem ser negativos.'); return; }
+  const novos=Array.from(document.getElementById('oc-fotos').files||[]);
+  const atuais=(window._ocFotosAtuais||[]).slice();
+  if(atuais.length+novos.length>5){ erro('No máximo 5 fotos por ocorrência.'); return; }
+  const old=id?(ocorrCache||[]).find(x=>x.id===id):null;
+  btn.disabled=true; msg.style.color='var(--txt-mid)'; msg.textContent='Salvando…';
+  try{
+    const fotos=atuais.slice();
+    for(const f of novos){ fotos.push(await nfUpload(f,'ocorrencia')); }
+    const agora=new Date().toISOString();
+    const d={pedido_id:pid,tipo,data_ocorrencia:data,garrafas:garr,valor_prejuizo:valor,descricao:desc,fotos:fotos,status:st,
+      transportadora:(enviosCache[pid]||{}).transportadora||(old&&old.transportadora)||null,atualizado_por:CU.user,atualizado_em:agora};
+    if(st==='resolvida'){
+      d.resolucao=val('oc-resolucao'); d.resolucao_obs=val('oc-resobs')||null; d.valor_recuperado=parseFloat(val('oc-recup'))||0;
+      d.resolvido_por=(old&&old.status==='resolvida'&&old.resolvido_por)||CU.user; d.resolvido_em=(old&&old.status==='resolvida'&&old.resolvido_em)||agora;
+    }else{ d.resolucao=null; d.resolucao_obs=null; d.valor_recuperado=null; d.resolvido_por=null; d.resolvido_em=null; }
+    if(old){
+      await dbCall('update','pedido_ocorrencias',{data:d,filters:{id:old.id}});
+      Object.assign(old,d);
+    }else{
+      d.id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('oc-'+Date.now()+'-'+Math.random().toString(16).slice(2));
+      d.criado_por=CU.user; d.criado_em=agora;
+      await dbCall('insert','pedido_ocorrencias',{data:d});
+      ocorrCache.unshift(d);
+    }
+    fluxoHist(pid,'ocorrencia','Ocorrência '+(old?'atualizada':'registrada')+': '+(OC_TIPOS[tipo]||tipo)+' · '+OC_ST[st]+(garr?' · '+garr+' garrafa(s)':''));
+    try{ audit(old?'editar':'criar','Ocorrência '+(OC_TIPOS[tipo]||tipo)+' ('+OC_ST[st]+')',pid); }catch(e){}
+    showToast(old?'Ocorrência atualizada!':'Ocorrência registrada!',true);
+    ocNova(); ocRenderLista(pid);
+    try{ renderLogEnvios(); }catch(e){}
+    try{ if(document.getElementById('page-log-dash').classList.contains('active')) renderLogDash(); }catch(e){}
+  }catch(e){ erro('Erro: '+e.message); btn.disabled=false; }
 }
 function frtSetTab(t){ frtFiltro=t; renderFinFrete(); }
 function renderFinFrete(){
@@ -4078,7 +4219,16 @@ function ldBase(){
       refMes:(env||String(e.data_programada||'').slice(0,10)||dataPed||'').slice(0,7)};
   });
 }
-function ldFiltrar(L){
+function ldRange(){
+  const per=document.getElementById('ld-periodo').value;
+  const h=new Date(); let de='', ate='';
+  if(per==='mes'){ de=chIso(new Date(h.getFullYear(),h.getMonth(),1)); ate=chIso(new Date(h.getFullYear(),h.getMonth()+1,0)); }
+  else if(per==='mes_ant'){ de=chIso(new Date(h.getFullYear(),h.getMonth()-1,1)); ate=chIso(new Date(h.getFullYear(),h.getMonth(),0)); }
+  else if(per==='trim'){ de=chIso(new Date(h.getFullYear(),h.getMonth()-2,1)); ate=chIso(new Date(h.getFullYear(),h.getMonth()+1,0)); }
+  else if(per==='ano'){ de=h.getFullYear()+'-01-01'; ate=h.getFullYear()+'-12-31'; }
+  return {de,ate};
+}
+function ldFiltrar(L,opt){
   const per=document.getElementById('ld-periodo').value, tr=document.getElementById('ld-transp').value, cn=document.getElementById('ld-canal').value;
   const h=new Date(); let de='', ate='';
   if(per==='mes'){ de=chIso(new Date(h.getFullYear(),h.getMonth(),1)); ate=chIso(new Date(h.getFullYear(),h.getMonth()+1,0)); }
@@ -4086,7 +4236,7 @@ function ldFiltrar(L){
   else if(per==='trim'){ de=chIso(new Date(h.getFullYear(),h.getMonth()-2,1)); ate=chIso(new Date(h.getFullYear(),h.getMonth()+1,0)); }
   else if(per==='ano'){ de=h.getFullYear()+'-01-01'; ate=h.getFullYear()+'-12-31'; }
   return L.filter(x=>{
-    const d=x.dataPed; if(de&&(!d||d<de)) return false; if(ate&&(!d||d>ate)) return false;
+    const d=x.dataPed; if(!(opt&&opt.semPeriodo)){ if(de&&(!d||d<de)) return false; if(ate&&(!d||d>ate)) return false; }
     if(tr&&x.transp!==tr) return false; if(cn==='ped'&&x.amostra) return false; if(cn==='am'&&!x.amostra) return false; return true; });
 }
 function ldBox(tit,html,extra){ return `<div style="background:var(--cream);border-radius:12px;padding:14px;${extra||''}"><div style="font-size:11px;font-weight:bold;color:var(--wine);margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em;">${tit}</div>${html}</div>`; }
@@ -4100,14 +4250,14 @@ function renderLogDash(){
   const body=document.getElementById('ld-body'); if(!body) return;
   if(!verFrete()){ body.innerHTML='<div class="empty"><p>Sem permissão para este painel.</p></div>'; return; }
   if(!fluxoDisponivel){ body.innerHTML=fluxoDiagHtml()||'<div class="empty"><p>As tabelas do fluxo não existem no banco.</p></div>'; return; }
-  ['status','custos'].forEach(t=>{ const el=document.getElementById('ld-tab-'+t); if(el) el.className='ctog'+(t===_ldTab?' active-all':''); });
+  ['status','custos','ocorr'].forEach(t=>{ const el=document.getElementById('ld-tab-'+t); if(el) el.className='ctog'+(t===_ldTab?' active-all':''); });
   const all=ldBase();
   if(!_ldIni){ _ldIni=true; document.getElementById('ld-periodo').value='trim'; }
   const sel=document.getElementById('ld-transp'), cur=sel.value;
   sel.innerHTML='<option value="">Todas as transportadoras</option>'+[...new Set(all.map(x=>x.transp).filter(t=>t!=='—'))].sort().map(t=>`<option value="${nfEsc(t)}">${nfEsc(t)}</option>`).join(''); sel.value=cur;
-  const L=ldFiltrar(all); _ldLinhas=L;
+  const L=ldFiltrar(all,{semPeriodo:_ldTab==='ocorr'}); _ldLinhas=L;
   if(_ldChart){ try{_ldChart.destroy();}catch(_){} _ldChart=null; }
-  body.innerHTML=_ldTab==='status'?ldStatusHtml(L):ldCustosHtml(L);
+  body.innerHTML=_ldTab==='status'?ldStatusHtml(L):_ldTab==='ocorr'?ldOcorrHtml(L):ldCustosHtml(L);
   if(_ldTab==='custos') ldGrafico(L);
 }
 let _ldFiltroSt='';
@@ -4127,6 +4277,7 @@ function ldStatusHtml(L){
   add('📋 Liberados e sem programação há +2 dias',L.filter(x=>x.st==='a_programar'&&x.lib&&ldDias(x.dataPed,x.hoje)>2),'#7A5200','Logística ainda não programou o envio');
   add('🚚 Em trânsito há +7 dias',L.filter(x=>['enviado','em_transito'].includes(x.st)&&x.env&&ldDias(x.env,x.hoje)>7),'#5E1A33','Verifique o rastreio com a transportadora');
   add('❗ Com ocorrência',L.filter(x=>x.st==='ocorrencia'),'#B3261E','Entrega com problema registrado');
+  add('⚠ Ocorrências de transporte em aberto',L.filter(x=>ocAbertas(x.id).length>0),'#B3261E','Quebra, avaria, extravio etc. ainda sem resolução (veja a aba Ocorrências)');
   add('📅 Sem "entregar até" informado',L.filter(x=>!x.prazo&&x.st!=='entregue'),'#888','Sem prazo não há como medir atraso');
   add('💲 Frete enviado sem conciliar',L.filter(x=>x.e.frete_status==='a_conciliar'),'#2B5C8A','Pendente no Financeiro');
   add('🔒 Aguardando NF/boleto',L.filter(x=>x.st==='aguardando'),'#888','Ainda não liberados para a logística');
@@ -4136,6 +4287,43 @@ function ldStatusHtml(L){
   const tb=ldTabela(['Pedido / Cliente','Entregar até','Status','Transportadora','Garrafas'],lista.slice(0,200).map(x=>{ const c=LD_ST[x.st]; return [nfEsc(x.id)+' · '+nfEsc(x.cli)+(x.amostra?' <i>(amostra)</i>':''),x.prazo?`<span style="${x.atrasado?'color:#B3261E;font-weight:bold;':''}">${cobFmtData(x.prazo)}</span>`:'—',`<span style="color:${c[1]};font-weight:bold;">${c[0]}${x.atrasado?' · atrasado':''}</span>`,nfEsc(x.transp),x.garr]; }));
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;">${kp}</div>`+
     `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">${ldBox('PONTOS DE ATENÇÃO',atenHtml)}${ldBox('PEDIDOS'+(_ldFiltroSt?' — filtro: '+(_ldFiltroSt==='atrasado'?'Atrasados':LD_ST[_ldFiltroSt][0])+' (clique no cartão para limpar)':'')+' <span style="font-weight:normal;color:var(--txt-mid);">('+lista.length+')</span>',tb)}</div>`;
+}
+
+let _ocFTipo='', _ocFSt='';
+function ldOcorrFiltro(k,v){ if(k==='tipo') _ocFTipo=v; else _ocFSt=v; renderLogDash(); }
+function ldOcorrLinhas(L){
+  const {de,ate}=ldRange(); const rows=[];
+  L.forEach(x=>{ ocDoPedido(x.id).forEach(o=>{
+    const d=String(o.data_ocorrencia||'').slice(0,10);
+    if(de&&(!d||d<de)) return; if(ate&&(!d||d>ate)) return;
+    rows.push({o,x,d}); }); });
+  return rows;
+}
+function ldOcorrHtml(L){
+  const base=ldOcorrLinhas(L);
+  const R=base.filter(r=>(!_ocFTipo||r.o.tipo===_ocFTipo)&&(!_ocFSt||(_ocFSt==='abertas'?r.o.status!=='resolvida':r.o.status===_ocFSt)));
+  const soma=(a,f)=>a.reduce((s,r)=>s+(Number(f(r))||0),0);
+  const abertas=R.filter(r=>r.o.status!=='resolvida').length;
+  const prej=soma(R,r=>r.o.valor_prejuizo), rec=soma(R,r=>r.o.valor_recuperado), garr=soma(R,r=>r.o.garrafas);
+  const pedComOc=new Set(R.map(r=>r.x.id)).size;
+  const entreg=L.filter(x=>x.st==='entregue').length;
+  const kp=ldKpi('OCORRÊNCIAS',R.length,pedComOc+' pedido(s) afetado(s)')+ldKpi('EM ABERTO',abertas,'abertas + em tratativa','#B3261E')+ldKpi('GARRAFAS AFETADAS',garr)+
+    ldKpi('PREJUÍZO',fmtBRL(prej),'soma dos valores lançados','#B3261E')+ldKpi('RECUPERADO',fmtBRL(rec),'indenizações / créditos','#1F5C2E')+ldKpi('PREJUÍZO LÍQUIDO',fmtBRL(prej-rec))+
+    ldKpi('PEDIDOS COM OCORRÊNCIA',entreg?(pedComOc/entreg*100).toFixed(1).replace('.',',')+'%':'—',entreg?'sobre '+entreg+' entregues no filtro':'sem entregas no filtro');
+  const agr=(chave)=>{ const m=new Map(); R.forEach(r=>{ const k=chave(r); const a=m.get(k)||{n:0,g:0,p:0,rc:0}; a.n++; a.g+=Number(r.o.garrafas)||0; a.p+=Number(r.o.valor_prejuizo)||0; a.rc+=Number(r.o.valor_recuperado)||0; m.set(k,a); }); return [...m.entries()].sort((a,b)=>b[1].p-a[1].p||b[1].n-a[1].n); };
+  const lin=rows=>rows.slice(0,15).map(([k,a])=>[nfEsc(k),a.n,a.g,fmtBRL(a.p),fmtBRL(a.rc)]);
+  const cab=n=>[n,'Ocorrências','Garrafas','Prejuízo','Recuperado'];
+  const sel=(id,opts,cur,fn)=>`<select class="fi" onchange="${fn}(this.value)" style="width:auto;font-size:12px;">${opts.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('')}</select>`;
+  const filtros=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;"><span style="font-size:11px;color:var(--txt-mid);">Filtrar ocorrências:</span>`+
+    sel('t',[['','Todos os tipos']].concat(Object.entries(OC_TIPOS)),_ocFTipo,"ldOcorrFiltro.bind(null,'tipo')")+
+    sel('s',[['','Todos os andamentos'],['abertas','Em aberto (abertas + em tratativa)'],['aberta','Abertas'],['em_tratativa','Em tratativa'],['resolvida','Resolvidas']],_ocFSt,"ldOcorrFiltro.bind(null,'st')")+
+    `<span style="font-size:10px;color:var(--txt-mid);">O período acima vale pela data da ocorrência.</span></div>`;
+  const tb=ldTabela(['Pedido / Cliente','Data','Tipo','Transportadora','Garrafas','Prejuízo','Andamento'],[...R].sort((a,b)=>String(b.d).localeCompare(String(a.d))).slice(0,200).map(r=>[
+    `<span onclick="ocAbrir('${nfEsc(r.x.id)}')" style="cursor:pointer;text-decoration:underline;">${nfEsc(r.x.id)}</span> · ${nfEsc(r.x.cli)}`,cobFmtData(r.d),nfEsc(OC_TIPOS[r.o.tipo]||r.o.tipo),nfEsc(r.o.transportadora||r.x.transp),r.o.garrafas||0,fmtBRL(r.o.valor_prejuizo||0),
+    `<span style="font-size:10px;font-weight:bold;padding:2px 9px;border-radius:10px;background:${OC_COR[r.o.status]};">${OC_ST[r.o.status]}</span>`]));
+  return filtros+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;">${kp}</div>`+
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">${ldBox('POR TIPO',ldTabela(cab('Tipo'),lin(agr(r=>OC_TIPOS[r.o.tipo]||r.o.tipo))))}${ldBox('POR TRANSPORTADORA',ldTabela(cab('Transportadora'),lin(agr(r=>r.o.transportadora||r.x.transp))))}</div>`+
+    ldBox('OCORRÊNCIAS ('+R.length+')'+(R.length>200?' — mostrando 200':''),R.length?tb:'<div style="font-size:12px;color:var(--txt-mid);">Nenhuma ocorrência neste filtro.</div>');
 }
 function ldCustosHtml(L){
   const C=L.filter(x=>x.frete>0);
@@ -4175,7 +4363,7 @@ async function ldExportar(){
   const L=_ldLinhas; if(!L.length){ showToast('Nada para exportar no filtro atual.'); return; }
   const det=L.map(x=>({Pedido:x.id,Tipo:x.amostra?'Amostra':'Pedido',Cliente:x.cli,UF:x.uf,'Data do pedido':chBR(x.dataPed),'Entregar até':chBR(x.prazo||''),Status:LD_ST[x.st][0],Atrasado:x.atrasado?'Sim':'Não',Transportadora:x.transp,'Enviado em':chBR(x.env),'Entregue em':chBR(x.ent),Garrafas:x.garr,'Valor do pedido (R$)':+x.valor.toFixed(2),'Frete (R$)':+x.frete.toFixed(2),'Frete por garrafa (R$)':x.garr&&x.frete?+(x.frete/x.garr).toFixed(2):'','Frete % pedido':x.valor&&x.frete?+(x.frete/x.valor*100).toFixed(2):''}));
   const nome='logistica_'+chIso(new Date());
-  try{ const X=await chCarregarXLSX(); const wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),'Pedidos e custos'); X.writeFile(wb,nome+'.xlsx'); }
+  try{ const X=await chCarregarXLSX(); const wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.json_to_sheet(det),'Pedidos e custos'); const ocx=ldOcorrLinhas(L).map(r=>({Pedido:r.x.id,Cliente:r.x.cli,Data:chBR(r.d),Tipo:OC_TIPOS[r.o.tipo]||r.o.tipo,Transportadora:r.o.transportadora||r.x.transp,Garrafas:r.o.garrafas||0,'Prejuízo (R$)':Number(r.o.valor_prejuizo)||0,'Recuperado (R$)':Number(r.o.valor_recuperado)||0,Andamento:OC_ST[r.o.status],Resolução:r.o.status==='resolvida'?(OC_RES[r.o.resolucao]||r.o.resolucao||''):'',Descrição:r.o.descricao||''})); if(ocx.length) X.utils.book_append_sheet(wb,X.utils.json_to_sheet(ocx),'Ocorrências'); X.writeFile(wb,nome+'.xlsx'); }
   catch(e){ const cab=Object.keys(det[0]); const csv='﻿'+[cab.join(';')].concat(det.map(r=>cab.map(c=>'"'+String(r[c]).replace(/"/g,'""')+'"').join(';'))).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=nome+'.csv'; a.click(); }
 }
 
@@ -4326,7 +4514,7 @@ async function pgMarcarPagas(){
 // ══════════════════════════════════════════════
 // FLUXO · Etapa 2: Pagamento e boletos (Financeiro › Cobrança)
 // ══════════════════════════════════════════════
-let enviosCache={}, logFiltro='programar', frtFiltro='aconciliar', amostrasCache=[];
+let ocorrCache=[], enviosCache={}, logFiltro='programar', frtFiltro='aconciliar', amostrasCache=[];
 function amostraPseudo(am){
   let ent=null; if(am.data_degustacao){ const d=new Date(String(am.data_degustacao).slice(0,10)+'T12:00:00'); d.setDate(d.getDate()-1); ent=d.toISOString().slice(0,10); }
   return {id:am.id,isAmostra:true,cType:'amostra',vendedor:am.vendedor_login,vendedorName:((usersCache||[]).find(u=>u.user===am.vendedor_login)||{}).name||am.vendedor_login,status:'fechado',blingId:am.bling_id,total:Number(am.valor_b2b_total)||0,cliente:{razao:am.cliente_nome,cnpj:am.cliente_cnpj,end:am.cliente_endereco},items:[],entregarAte:ent,degustacao:am.data_degustacao?String(am.data_degustacao).slice(0,10):null,deletedAt:null};
