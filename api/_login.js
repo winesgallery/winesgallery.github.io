@@ -75,7 +75,9 @@ export async function handleLogin(req, res) {
       role: ROLE_NAME[row.role_id] || 'vendedor',
       reportaPara: String(row.reporta_para || '').toLowerCase() || null,
     };
-    return res.status(200).json({ token: signToken(user), user });
+    const token = signToken(user);
+    console.warn('[login-ok]', user.user, 'tokenLen=' + token.length);
+    return res.status(200).json({ token, user });
   } catch (err) {
     console.error('[login-erro]', err && err.message);
     return res.status(500).json({ error: 'Login indisponível: ' + err.message });

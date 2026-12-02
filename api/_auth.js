@@ -103,7 +103,7 @@ export function requireAuth(req, res, { roles } = {}) {
   if (s && (!roles || roles.includes(s.r))) return s;
   const reason = s ? 'sem-permissao' : 'sem-sessao';
   if (!enforcing()) {
-    console.warn('[auth-report-only]', JSON.stringify({ reason, path: req.url, origin: req.headers.origin || null }));
+    console.warn('[auth-report-only]', JSON.stringify({ reason, path: req.url, origin: req.headers.origin || null, auth: (req.headers['authorization'] || '').slice(0, 7) || null, authLen: (req.headers['authorization'] || '').length }));
     return s || { u: '(anon)', r: 'anon', legacy: true };
   }
   res.status(s ? 403 : 401).json({ error: s ? 'Sem permissão' : 'Não autenticado' });
