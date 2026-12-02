@@ -11748,6 +11748,7 @@ function lcDesejados(){
         data_pagamento:pago?(lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||null):null,
         data_credito:pago?(lcData10(br&&br.data_credito)||lcData10((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).data_credito)||null):null,
         valor_pago:pago?((au&&au.valor!=null&&Number(au.valor)>0)?Math.min(Number(au.valor),x.valor):x.valor):null,
+        numero_boleto:((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).numero_boleto)||(br&&lcNum(br.nosso_numero||br.linha_digitavel))||null,
         status:pago?'pago':(stx==='cancelado'?'cancelado':'previsto'),a_classificar:false});
       const extra=pago&&au&&au.valor!=null?Math.round((Number(au.valor)-x.valor)*100)/100:0;
       if(extra>0.009){
@@ -11786,7 +11787,7 @@ function lcDesejados(){
   }catch(e){ console.warn('comissões na base:',e.message); }
   return out;
 }
-const LC_CAMPOS=['tipo','origem','origem_ref','pedido_id','parcela','descricao','contraparte','documento','categoria','subcategoria','canal','valor','data_competencia','data_vencimento','data_pagamento','data_credito','valor_pago','status'];
+const LC_CAMPOS=['tipo','origem','origem_ref','pedido_id','parcela','descricao','contraparte','documento','categoria','subcategoria','canal','valor','data_competencia','data_vencimento','data_pagamento','data_credito','valor_pago','status','numero_boleto'];
 function lcIgual(a,b){
   return LC_CAMPOS.every(k=>{ let x=a[k], y=b[k]; if(k==='valor'||k==='valor_pago'){ return (x==null?null:Math.round(Number(x)*100))===(y==null?null:Math.round(Number(y)*100)); } if(k.startsWith('data_')){ x=lcData10(x); y=lcData10(y); } return (x==null||x==='')?(y==null||y===''):String(x)===String(y); });
 }
@@ -11819,7 +11820,7 @@ async function lcRegistrarSobrasC6(sobras,arquivo){
     const pago=st.startsWith('pag')||(r.liq>0&&!!r.dataPag);
     const cancel=st.includes('cancel')||st.startsWith('baix');
     const o=ex.get(chave);
-    const campos={status:cancel?'cancelado':(pago?'pago':'previsto'),data_pagamento:pago?(r.dataPag||hoje):null,data_credito:pago?(r.cred||null):null,valor_pago:pago?(r.liq||r.valor):null,data_vencimento:r.venc,valor:r.valor};
+    const campos={status:cancel?'cancelado':(pago?'pago':'previsto'),data_pagamento:pago?(r.dataPag||hoje):null,data_credito:pago?(r.cred||null):null,valor_pago:pago?(r.liq||r.valor):null,data_vencimento:r.venc,valor:r.valor,numero_boleto:r.nn?lcNum(r.nn):null};
     if(o){
       if(o.origem==='c6_boleto'&&(o.status!==campos.status||lcData10(o.data_pagamento)!==campos.data_pagamento||lcData10(o.data_credito)!==campos.data_credito)){ await dbCall('update','lancamentos',{data:Object.assign({atualizado_por:CU.user,atualizado_em:agora},campos),filters:{id:o.id}}); res.atualizadas++; }
       continue;
@@ -12069,10 +12070,15 @@ async function lcImportarExtrato(input){
 const LC_STOP=new Set(['LTDA','EIRELI','COMERCIO','DISTRIBUIDORA','DISTRIBUIDOR','RESTAURANTE','PIX','RECEBIDO','CODE','BAR','EMPORIO','EPP','CIA','SOCIEDADE','ANONIMA','PRODUTOS','SERVICOS']);
 function lcTokens(s){ return new Set(String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().split(/[^A-Z0-9]+/).filter(t=>t.length>=4&&!LC_STOP.has(t))); }
 function lcNomeParecido(a,b){ const A=lcTokens(a), B=lcTokens(b); for(const t of A) if(B.has(t)) return true; return false; }
+// Número do boleto: compara só os dígitos (nosso número, código de barras ou final dele)
+function lcNum(v){ return String(v==null?'':v).replace(/\D/g,''); }
+function lcNumerosDe(c){ const a=[lcNum(c.numero_boleto)]; if(c.origem==='c6_boleto'&&/^B:\d{20,}$/.test(String(c.c6_chave||''))) a.push(lcNum(c.c6_chave)); return a.filter(x=>x.length>=6); }
+function lcMesmoNumero(p,c){ const n=lcNum(p.numero_boleto); if(n.length<6) return false; return lcNumerosDe(c).some(x=>x===n||x.endsWith(n)||n.endsWith(x)); }
 function lcCandidatos(p,pool){
   const out=[], venc=lcData10(p.data_vencimento); if(!venc) return out;
   pool.forEach(c=>{
     const pag=lcData10(c.data_pagamento); if(!pag) return;
+    if(c.origem==='c6_boleto'&&lcMesmoNumero(p,c)){ out.push({c,nivel:4,why:'mesmo número do boleto'+(Math.abs(Number(c.valor)-Number(p.valor))>1?' (valor C6 '+fmtBRL(c.valor)+')':''),dd:0}); return; }
     const folga=(new Date(pag+'T12:00:00')-new Date(venc+'T12:00:00'))/86400000; // dias após o vencimento
     if(folga<-15||folga>150) return;
     let nivel=0, why='';
@@ -12094,7 +12100,7 @@ function lcCandidatos(p,pool){
 function lcConciliarDados(){
   const q=((document.getElementById('lc-busca')||{}).value||'').toLowerCase().trim();
   let atras=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.status==='previsto'&&lcStatusEf(x)==='atrasado');
-  if(q) atras=atras.filter(x=>((x.descricao||'')+' '+(x.contraparte||'')+' '+(x.pedido_id||'')).toLowerCase().includes(q));
+  if(q) atras=atras.filter(x=>((x.descricao||'')+' '+(x.contraparte||'')+' '+(x.pedido_id||'')+' '+(x.numero_boleto||'')).toLowerCase().includes(q));
   const pool=(lcCache||[]).filter(x=>x.tipo==='receita'&&x.a_classificar&&x.status==='pago'&&(x.origem==='c6_boleto'||x.origem==='c6_extrato'));
   return {atras,pool};
 }
@@ -12132,7 +12138,7 @@ async function lcBaixarParcela(p,o){
 async function lcAutoConciliar(){
   const atras=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.status==='previsto');
   const pool=(lcCache||[]).filter(x=>x.tipo==='receita'&&x.a_classificar&&x.status==='pago'&&x.origem==='c6_boleto');
-  const cands=new Map(atras.map(p=>[p.id,lcCandidatos(p,pool).filter(x=>x.nivel===3)]));
+  const cands=new Map(atras.map(p=>[p.id,lcCandidatos(p,pool).filter(x=>x.nivel>=3)]));
   const uso={}; cands.forEach(l=>l.forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
   let n=0;
   for(const p of atras){ const a=cands.get(p.id); if(a.length===1&&uso[a[0].c.id]===1){ await lcBaixarParcela(p,{data:lcData10(a[0].c.data_pagamento),cand:a[0].c}); n++; } }
@@ -12143,22 +12149,36 @@ function lcConciliarHtml(){
   const {atras,pool}=lcConciliarDados();
   if(!atras.length) return '<div class="empty"><p>Nenhuma parcela em atraso para conciliar. 🎉</p></div>';
   const linhas=atras.map(p=>({p,cands:lcCandidatos(p,pool)})).sort((a,b)=>String(a.p.contraparte||'').localeCompare(String(b.p.contraparte||''))||String(a.p.data_vencimento).localeCompare(String(b.p.data_vencimento)));
-  const uso={}; linhas.forEach(l=>l.cands.filter(x=>x.nivel===3).forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
+  const uso={}; linhas.forEach(l=>l.cands.filter(x=>x.nivel>=3).forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
   window._lcConc=linhas;
   let nAlta=0,nMedia=0,nSem=0,tot=0;
-  linhas.forEach(l=>{ tot+=Number(l.p.valor)||0; const m=l.cands[0]?l.cands[0].nivel:0; if(m===3) nAlta++; else if(m>=1) nMedia++; else nSem++; });
+  linhas.forEach(l=>{ tot+=Number(l.p.valor)||0; const m=l.cands[0]?l.cands[0].nivel:0; if(m>=3) nAlta++; else if(m>=1) nMedia++; else nSem++; });
   const opts=l=>{
-    const unico=l.cands.filter(x=>x.nivel===3);
+    const unico=l.cands.filter(x=>x.nivel>=3);
     const pre=(unico.length===1&&uso[unico[0].c.id]===1)?unico[0].c.id:'';
-    return '<option value="">— nenhum —</option>'+l.cands.slice(0,4).map(x=>'<option value="'+nfEsc(x.c.id)+'"'+(x.c.id===pre?' selected':'')+'>'+['','🔸','🟡','🟢'][x.nivel]+' '+nfEsc((LC_ORIG[x.c.origem]||'C6')+' · pago '+chBR(lcData10(x.c.data_pagamento))+' · '+fmtBRL(lcValorEf(x.c))+' · '+(x.c.contraparte||'')+' ('+x.why+')')+'</option>').join('')+'<option value="__outro">💵 Pago por outro meio</option>';
+    return '<option value="">— nenhum —</option>'+l.cands.slice(0,4).map(x=>'<option value="'+nfEsc(x.c.id)+'"'+(x.c.id===pre?' selected':'')+'>'+['','🔸','🟡','🟢','🔢'][x.nivel]+' '+nfEsc((LC_ORIG[x.c.origem]||'C6')+' · pago '+chBR(lcData10(x.c.data_pagamento))+' · '+fmtBRL(lcValorEf(x.c))+' · '+(x.c.contraparte||'')+' ('+x.why+')')+'</option>').join('')+'<option value="__outro">💵 Pago por outro meio</option>';
   };
-  const rows=linhas.map((l,i)=>'<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;"><strong>'+nfEsc(l.p.contraparte||'—')+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(l.p.descricao||'')+'</span></td>'+
+  const rows=linhas.map((l,i)=>'<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;"><strong>'+nfEsc(l.p.contraparte||'—')+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(l.p.descricao||'')+'</span><br><input id="lc-nb-'+i+'" value="'+nfEsc(l.p.numero_boleto||'')+'" placeholder="Nº do boleto (nosso nº ou código)" style="font-size:10px;width:200px;margin-top:3px;"> <button class="bsm bsm-w" style="font-size:10px;" onclick="lcConcNumero('+i+')" title="Procurar o boleto do C6 por este número">🔍</button></td>'+
     '<td style="padding:6px;white-space:nowrap;">'+chBR(lcData10(l.p.data_vencimento))+'<br><span style="font-size:10px;color:var(--red);">'+lcDias(lcData10(l.p.data_vencimento),chIso(new Date()))+' dias</span></td>'+
     '<td style="padding:6px;text-align:right;white-space:nowrap;">'+fmtBRL(l.p.valor)+'</td>'+
     '<td style="padding:6px;"><select id="lc-cs-'+i+'" onchange="lcConcMudou('+i+')" style="max-width:420px;font-size:11px;">'+opts(l)+'</select> <input type="date" id="lc-cd-'+i+'" value="'+(lcData10(l.p.data_vencimento)||'')+'" style="font-size:11px;display:none;" title="Data em que foi pago"></td></tr>').join('');
   return '<div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+atras.length+' parcela(s) em atraso</b> ('+fmtBRL(tot)+'). Sugestões: 🟢 '+nAlta+' alta · 🟡/🔸 '+nMedia+' possível · '+nSem+' sem sugestão.<br>Para cada parcela, escolha o pagamento do C6 correspondente, ou marque <b>Pago por outro meio</b> (entra como receita recebida, com a data informada). As 🟢 únicas já vêm marcadas.</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn-grn" onclick="lcConcAplicar()" style="padding:7px 14px;">✔ Aplicar selecionados</button><button class="bsm bsm-w" onclick="lcConcSemSugestao()">Marcar as sem escolha como “pago por outro meio”</button></div>'+
     '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:860px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Cliente / pedido</th><th style="padding:6px;">Vencimento</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;">Pagamento encontrado</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+// Grava o número do boleto informado na parcela e refaz a sugestão
+async function lcConcNumero(i){
+  const l=(window._lcConc||[])[i]; if(!l) return;
+  const el=document.getElementById('lc-nb-'+i); const n=lcNum(el&&el.value);
+  if(n.length<6){ showToast('Informe pelo menos 6 dígitos do número do boleto'); return; }
+  try{
+    await dbCall('update','lancamentos',{data:{numero_boleto:n,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},filters:{id:l.p.id}});
+    await lcCarregar();
+    const p2=lcCache.find(x=>x.id===l.p.id); const {pool}=lcConciliarDados();
+    const ok=p2&&pool.some(c=>c.origem==='c6_boleto'&&lcMesmoNumero(p2,c));
+    showToast(ok?'Boleto encontrado no C6 ✔ — confira e aplique':'Número salvo, mas nenhum boleto pago com esse número foi achado no arquivo do C6 importado',ok);
+    lcDesenhar();
+  }catch(e){ showToast('Erro: '+e.message); }
 }
 function lcConcMudou(i){ const s=document.getElementById('lc-cs-'+i), d=document.getElementById('lc-cd-'+i); if(d) d.style.display=(s&&s.value==='__outro')?'inline-block':'none'; }
 function lcConcSemSugestao(){
