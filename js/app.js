@@ -283,12 +283,7 @@ async function dbSaveAudit(entry){
     }});
   }catch(e){ /* silencioso, audit local já salvou */ }
 }
-function defaultUsers(){return[
-  {user:'gbiluca', pass:'GB2026',role:'admin',  name:'Gustavo Biluca'},
-  {user:'wbraga',  pass:'WB2026',role:'gerente', name:'Wellington Braga'},
-  {user:'rpaiva',  pass:'RP2026',role:'vendedor',name:'Rpaiva'},
-  {user:'msalerno',pass:'MS2026',role:'vendedor',name:'Max Salerno'},
-];}
+function defaultUsers(){return[];} // usuários padrão removidos: o login é validado no servidor
 
 // ══════════════════════════════════════════════
 // COMISSÕES — Metas, Regras Próprias, Cascata, Painel

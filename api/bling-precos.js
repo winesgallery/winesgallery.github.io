@@ -1,11 +1,11 @@
+import { applyCors, requireAuth } from './_auth.js';
 // api/bling-precos.js — Sincroniza preços de produtos com as tabelas de preço do Bling API v3
 // Body esperado: { codigoProduto, canal ('b2b'|'b2c'), preco }
  
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
  
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;

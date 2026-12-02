@@ -1,3 +1,4 @@
+import { applyCors, requireAuth } from './_auth.js';
 // api/extract-receipt.js
 // Recebe um comprovante/boleto em base64 e pede pra Claude extrair os dados estruturados.
 // Requer a variável de ambiente ANTHROPIC_API_KEY configurada no Vercel (Settings → Environment Variables).
@@ -19,10 +20,9 @@ Se algum campo não for identificável, use null nesse campo (exceto valor, que 
 Categorize como "custo_fixo" se parecer aluguel, salário, contador, sistema/software, marketing, telefonia. Categorize como "frete" se for transportadora/logística. Categorize como "imposto" se for DARF, guia de imposto, ICMS/PIS/COFINS/IPI. Categorize como "evento" se mencionar degustação, feira, evento, patrocínio. Caso contrário, "outro".`;
  
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!requireAuth(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
  
   if (!ANTHROPIC_API_KEY) {

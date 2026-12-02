@@ -3070,6 +3070,19 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 // CONFIG — preencha após criar os serviços
 // ══════════════════════════════════════════════
 const VERCEL_URL = 'https://winesgallery-github-io.vercel.app';
+// Sessão: token assinado emitido pelo servidor (/api/db, method:'login'). Fica só em memória (some ao recarregar a página).
+let WG_TOKEN = null;
+(function(){
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function(url, opts){
+    try{
+      if(WG_TOKEN && typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 ){
+        opts = Object.assign({}, opts, { headers: Object.assign({}, opts && opts.headers, { Authorization: 'Bearer '+WG_TOKEN }) });
+      }
+    }catch(e){}
+    return _fetch(url, opts);
+  };
+})();
 // Supabase: configuração feita separadamente (Parte 2)
 // Bling: token gerenciado automaticamente pelo backend (OAuth2)
 
@@ -4864,12 +4877,7 @@ async function dbSaveAudit(entry){
     }});
   }catch(e){ /* silencioso, audit local já salvou */ }
 }
-function defaultUsers(){return[
-  {user:'gbiluca', pass:'GB2026',role:'admin',  name:'Gustavo Biluca'},
-  {user:'wbraga',  pass:'WB2026',role:'gerente', name:'Wellington Braga'},
-  {user:'rpaiva',  pass:'RP2026',role:'vendedor',name:'Rpaiva'},
-  {user:'msalerno',pass:'MS2026',role:'vendedor',name:'Max Salerno'},
-];}
+function defaultUsers(){return[];} // usuários padrão removidos: o login é validado no servidor
 
 // ══════════════════════════════════════════════
 // COMISSÕES — Metas, Regras Próprias, Cascata, Painel
@@ -6255,13 +6263,27 @@ async function doLogin(){
   if(btnLogin){btnLogin.disabled=true;btnLogin.textContent='Entrando...';}
   let found=null, viaDb=false;
   try{
-    const users=await dbUsers();
-    found=users.find(x=>x.user===u&&x.pass===p);
-    viaDb=true;
-    usersCache=users;
+    // 1) Login validado no servidor (/api/db com method:'login') (senha nunca é comparada no navegador)
+    const lr=await fetch(VERCEL_URL+'/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'login',usuario:u,senha:p})});
+    if(lr.status===401||lr.status===429){
+      found=null; // usuário/senha inválidos ou muitas tentativas
+    }else if(lr.ok){
+      const lj=await lr.json();
+      WG_TOKEN=lj.token; found=lj.user; viaDb=true;
+      usersCache=await dbUsers();
+    }else{
+      throw new Error('login no servidor indisponível ('+lr.status+')');
+    }
   }catch(e){
-    found=defaultUsers().find(x=>x.user.toLowerCase()===u&&x.pass===p);
-    usersCache=defaultUsers().map(x=>({...x,user:x.user.toLowerCase(),reportaPara:null,ativo:true}));
+    // 2) Fallback ao fluxo antigo — só funciona enquanto AUTH_ENFORCE não estiver ligado no servidor
+    try{
+      const users=await dbUsers();
+      found=users.find(x=>x.user===u&&x.pass===p);
+      viaDb=true;
+      usersCache=users;
+    }catch(e2){
+      found=null; usersCache=[];
+    }
   }
   if(btnLogin){btnLogin.disabled=false;btnLogin.textContent='Entrar';}
   if(!found){document.getElementById('lerr').style.display='block';return;}
@@ -6339,6 +6361,7 @@ async function doLogin(){
 
 function doLogout(){
   audit('login','Logout realizado');
+  WG_TOKEN=null;
   if(window._nfTimer) clearInterval(window._nfTimer);
   CU=null;editId=null;
   document.getElementById('login-screen').style.display='flex';
@@ -10824,14 +10847,14 @@ function openNewUser(){editUserId=null;document.getElementById('mu-title').textC
 function openEditUser(u){editUserId=u;const found=usersCache.find(x=>x.user===u);document.getElementById('mu-title').textContent='Editar Usuário';document.getElementById('mu-name').value=found.name||'';document.getElementById('mu-email').value=found.email||'';document.getElementById('mu-user').value=found.user;document.getElementById('mu-pass').value=found.pass;document.getElementById('mu-role').value=found.role;document.getElementById('mu-cat').value=found.categoria||'';document.getElementById('mu-user').disabled=true;fillChefeOptions(u);document.getElementById('mu-chefe').value=found.reportaPara||'';document.getElementById('modal-user').classList.add('open');}
 async function saveUser(){
   const name=document.getElementById('mu-name').value.trim(),user=document.getElementById('mu-user').value.trim().toLowerCase(),pass=document.getElementById('mu-pass').value.trim(),role=document.getElementById('mu-role').value,reportaPara=document.getElementById('mu-chefe').value||null;
-  if(!user||!pass){showToast('Preencha usuário e senha');return;}
+  if(!user||(!pass&&!editUserId)){showToast('Preencha usuário e senha');return;}
   if(!editUserId && usersCache.find(u=>u.user===user)){showToast('Usuário já existe');return;}
   let categoria=document.getElementById('mu-cat').value||null;
   if(categoria==='gerente_adm'&&role!=='gerente'){showToast('Esta categoria só vale para o perfil Gerente');return;}
   let roleFinal=role;
   if(CATS_FLUXO.includes(categoria)&&(role==='admin'||role==='vendedor')){roleFinal='coordenador';showToast('Perfil ajustado para Coordenador, conforme o cargo',false,true);}
   const antigo=editUserId?usersCache.find(x=>x.user===editUserId):null;
-  const u={user,pass,role:roleFinal,name:name||user,reportaPara,categoria,_catCol:!!(antigo&&antigo._catCol),email:document.getElementById('mu-email').value.trim(),_emailCol:!!(antigo&&antigo._emailCol)};
+  const u={user,pass:pass||undefined,role:roleFinal,name:name||user,reportaPara,categoria,_catCol:!!(antigo&&antigo._catCol),email:document.getElementById('mu-email').value.trim(),_emailCol:!!(antigo&&antigo._emailCol)};
   try{
     await dbSaveUser(u, !editUserId);
     audit('editar',`Usuário ${editUserId?'editado':'criado'}: ${user} (${roleFinal})`);
