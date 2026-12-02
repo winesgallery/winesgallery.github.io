@@ -11699,9 +11699,9 @@ async function enviarEmail(){
 // Receitas, despesas e fluxo de caixa são apenas filtros desta base.
 // ══════════════════════════════════════════════
 let lcCache=[], lcTodos=[], lcTab='todos';
-const LC_CAT_REC={vendas:'Vendas (pedidos)',evento:'Evento',comissao:'Comissão recebida',servico:'Serviços',reembolso:'Reembolso / estorno',aporte:'Aporte / transferência entre contas',outro:'Outra receita'};
+const LC_CAT_REC={vendas:'Vendas (pedidos)',evento:'Evento',comissao:'Comissão recebida',servico:'Serviços',reembolso:'Reembolso / estorno',aporte:'Aporte / transferência entre contas',juros_multa:'Juros e multa recebidos',outro:'Outra receita'};
 const LC_CAT_DESP={frete:'Frete',imposto:'Imposto',custo_fixo:'Custo fixo',custo_variavel:'Custo variável',evento:'Evento',tarifa:'Tarifas bancárias',compra:'Compra de mercadoria',comissao:'Comissão paga',logistica:'Logística / armazenagem',pessoal:'Pessoal / serviços',repasse:'Retirada / repasse a sócios',outro:'Outra despesa'};
-const LC_ORIG={pedido:'Pedido',manual:'Receita manual',despesa:'Despesa',c6_boleto:'C6 · boleto',c6_extrato:'C6 · extrato'};
+const LC_ORIG={pedido:'Pedido',manual:'Receita manual',despesa:'Despesa',c6_boleto:'C6 · boleto',c6_extrato:'C6 · extrato',juros:'Juros / multa recebidos'};
 function lcCatNome(c){ return LC_CAT_REC[c]||LC_CAT_DESP[c]||(c?String(c):'— sem categoria —'); }
 function lcData10(v){ const d=String(v||'').slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:null; }
 function lcStatusEf(x){ if(x.status==='pago') return 'pago'; if(x.status==='cancelado') return 'cancelado'; const v=lcData10(x.data_vencimento); return (v&&v<chIso(new Date()))?'atrasado':'previsto'; }
@@ -11739,8 +11739,15 @@ function lcDesejados(){
         data_competencia:lcData10(p.faturamento.data),data_vencimento:venc,
         data_pagamento:pago?(lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||null):null,
         data_credito:pago?(lcData10(br&&br.data_credito)||lcData10((ant.get('R:'+x.pedidoId+':'+x.numParcela)||{}).data_credito)||null):null,
-        valor_pago:pago?((au&&au.valor!=null?Number(au.valor):null)||x.valor):null,
+        valor_pago:pago?((au&&au.valor!=null&&Number(au.valor)>0)?Math.min(Number(au.valor),x.valor):x.valor):null,
         status:pago?'pago':(stx==='cancelado'?'cancelado':'previsto'),a_classificar:false});
+      const extra=pago&&au&&au.valor!=null?Math.round((Number(au.valor)-x.valor)*100)/100:0;
+      if(extra>0.009){
+        const dp=lcData10(rec&&rec.data_pagamento)||lcData10(au&&au.data)||lcData10(br&&br.pago_em)||venc;
+        out.push({id:'J:R:'+x.pedidoId+':'+x.numParcela,tipo:'receita',origem:'juros',origem_ref:x.pedidoId,pedido_id:p.manual?null:x.pedidoId,parcela:x.numParcela,
+          descricao:'Juros e multa · '+(p.manual?(cli.razao||'Receita manual'):('Pedido '+x.pedidoId+' · parcela '+x.numParcela+'/'+np)),contraparte:cli.razao||cli.fantasia||null,documento:p.manual?null:(cobDoc(p)||null),
+          categoria:'juros_multa',subcategoria:null,canal:p.cType||null,valor:extra,data_competencia:dp,data_vencimento:dp,data_pagamento:dp,data_credito:lcData10(br&&br.data_credito)||null,valor_pago:extra,status:'pago',a_classificar:false});
+      }
     });
   });
   (finDespesasCache||[]).forEach(d=>{
@@ -11766,7 +11773,7 @@ async function lcSincronizar(){
   des.forEach(n=>{ const o=atuais.get(n.id); if(!o||!lcIgual(o,n)||o.excluido){ mudar.push(Object.assign({},n,{excluido:false,atualizado_por:CU.user,atualizado_em:agora},o?{}:{criado_por:CU.user})); } });
   for(let i=0;i<mudar.length;i+=100){ await dbCall('upsert','lancamentos',{data:mudar.slice(i,i+100),onConflict:'id'}); }
   // fontes que deixaram de existir (pedido cancelado, despesa excluída) saem da base
-  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:'))&&!ids.has(x.id));
+  const orfaos=lcTodos.filter(x=>!x.excluido&&(x.id.startsWith('R:')||x.id.startsWith('D:')||x.id.startsWith('J:'))&&!ids.has(x.id));
   for(const o of orfaos){ await dbCall('update','lancamentos',{data:{excluido:true,atualizado_por:CU.user,atualizado_em:agora},filters:{id:o.id}}); }
   return {gravados:mudar.length,removidos:orfaos.length};
 }
@@ -12086,6 +12093,11 @@ async function lcBaixarParcela(p,o){
   else upd.observacoes='Pago por outro meio (baixa em lote por '+CU.user+')';
   await dbCall('update','lancamentos',{data:upd,filters:{id:p.id}});
   if(cand) await dbCall('update','lancamentos',{data:{excluido:true,conciliado:true,conciliado_ref:p.id,a_classificar:false,atualizado_por:CU.user,atualizado_em:agora},filters:{id:cand.id}});
+  const extra=cand?Math.round((lcValorEf(cand)-Number(p.valor))*100)/100:0;
+  if(extra>0.009){
+    await dbCall('upsert','lancamentos',{data:{id:'JC:'+p.id,tipo:'receita',origem:'juros',origem_ref:p.id,pedido_id:p.pedido_id,parcela:p.parcela,descricao:'Juros e multa · '+(p.descricao||('Pedido '+p.pedido_id)),contraparte:p.contraparte||null,documento:p.documento||null,
+      categoria:'juros_multa',canal:p.canal||null,valor:extra,data_competencia:o.data,data_vencimento:o.data,data_pagamento:o.data,data_credito:lcData10(cand.data_credito)||null,valor_pago:extra,status:'pago',conta:'C6',a_classificar:false,excluido:false,conciliado:false,criado_por:CU.user,atualizado_por:CU.user,atualizado_em:agora},onConflict:'id'});
+  }
   try{ fluxoHist(p.pedido_id,'pagamento','Parcela '+p.parcela+' baixada por conciliação ('+(cand?(LC_ORIG[cand.origem]||'C6'):'pago por outro meio')+')'); }catch(e){}
 }
 // Baixa sozinha só o que é inequívoco: boleto pago do mesmo CNPJ, valor e vencimento, e que não serve a nenhuma outra parcela
