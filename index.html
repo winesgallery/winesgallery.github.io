@@ -20361,6 +20361,21 @@ function fxNfAbrir(id){
 }
 function fxNfFechar(){ const d=document.getElementById('fx-nf-modal'); if(d) d.remove(); }
 function fxNfFiltraEmitir(chave){ FX.nfEF=(FX.nfEF===chave?'todos':chave); fxRefresh(); }
+async function fxCompararNfs(){
+  const box=document.getElementById('fx-cmp'); if(!box) return; box.innerHTML='<div style="font-size:12px;">Lendo as NFs no Bling (pode levar ~10 s)…</div>';
+  try{
+    const r=await fetch(VERCEL_URL+'/api/bling-nf?modo=comparar-nfs'), j=await r.json();
+    if(!r.ok) throw new Error(j.error||'erro');
+    const ch={}; (j.nfs||[]).forEach(n=>{ const k=(n.canal||'?'); (ch[k]=ch[k]||[]).push(n); });
+    const assin=n=>JSON.stringify([n.natureza,n.finalidade,(n.cfops||[]).slice().sort()]);
+    let h='<div style="font-size:12px;margin-bottom:6px;"><b>'+(j.nfs||[]).length+' NF(s) lidas</b>. Quando o padrão (natureza, finalidade, CFOP) difere dentro do mesmo canal, a linha fica marcada.</div>';
+    h+='<div class="tbl-scroll" style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;min-width:760px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:5px;">NF</th><th style="padding:5px;">Canal / pagto</th><th style="padding:5px;">Natureza</th><th style="padding:5px;">Finalidade</th><th style="padding:5px;">CFOP</th><th style="padding:5px;">Leitura</th></tr></thead><tbody>';
+    Object.keys(ch).forEach(k=>{ const g=ch[k], cont={}; g.forEach(n=>{ const a=assin(n); cont[a]=(cont[a]||0)+1; }); const maj=Object.keys(cont).sort((a,b)=>cont[b]-cont[a])[0];
+      g.forEach(n=>{ const dif=assin(n)!==maj; h+='<tr style="border-top:1px solid var(--stripe);'+(dif?'background:#FFF1F0;':'')+'"><td style="padding:5px;">'+nfEsc(n.numero||'')+'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(n.pedido||'')+'</div></td><td style="padding:5px;">'+nfEsc((n.canal||'?')+' · '+(n.forma||'—'))+'</td><td style="padding:5px;">'+nfEsc(String(n.natureza==null?'—':n.natureza))+'</td><td style="padding:5px;">'+nfEsc(String(n.finalidade==null?'—':n.finalidade))+'</td><td style="padding:5px;">'+nfEsc((n.cfops||[]).join(', ')||'—')+'</td><td style="padding:5px;">'+(n.ok?(dif?'<b style="color:#B03A2E;">diferente do padrão do canal</b>':'<span style="color:#1F5C2E;">no padrão</span>'):'<span style="color:#B03A2E;">'+nfEsc(n.erro||'erro')+'</span>')+'</td></tr>'; }); });
+    h+='</tbody></table></div><details style="margin-top:8px;"><summary style="cursor:pointer;font-size:11px;">Campos fiscais lidos (ICMS, PIS, COFINS, IPI…)</summary><pre style="font-size:10px;white-space:pre-wrap;max-height:260px;overflow:auto;">'+nfEsc((j.nfs||[]).map(n=>'NF '+n.numero+' ('+(n.canal||'?')+')\n  '+(n.fiscal||[]).join('\n  ')).join('\n\n'))+'</pre></details>';
+    box.innerHTML=h;
+  }catch(e){ box.innerHTML='<div style="font-size:12px;color:#B03A2E;">Erro: '+nfEsc(e.message)+'</div>'; }
+}
 FINX['fin-t-nf-emitir']=async el=>{
   fxNfFechar(); await fxCarregarFila(); const T=FX.fila.filter(o=>o.p.bling_id), ff=FX.nfEF||'todos';
   if(!FX.nfCls&&T.some(o=>!o.f||!o.f.nf_etapa)){ FX.nfCls=1; fxVerificarBling(true); }
@@ -20370,7 +20385,8 @@ FINX['fin-t-nf-emitir']=async el=>{
     return '<tr style="cursor:pointer;" onclick="fxNfAbrir(\''+nfEsc(o.p.id)+'\')">'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(fmtBRL(o.p.total),'right')+fxTd('<span style="color:'+et.cor+';font-weight:bold;">'+nfEsc(et.txt)+'</span>')
       +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.length+' pendência(s)</span>':'<span style="color:#1F5C2E;font-weight:bold;">Pronto</span>')+fxTd('<button class="bsm bsm-w" onclick="event.stopPropagation();fxNfAbrir(\''+nfEsc(o.p.id)+'\')">Abrir</button>')+'</tr>'; });
   const k=(t,v,c,ch)=>fxKpiF(t,v,c,ch,ff,'fxNfFiltraEmitir');
-  el.innerHTML=fxTit('Emitir NF','Pedidos já enviados ao Bling que aguardam NF. Clique em um pedido para abrir os dados e emitir.','<button class="bsm bsm-w" onclick="FX.nfCls=1;fxVerificarBling()">Verificar no Bling</button>')
+  el.innerHTML=fxTit('Emitir NF','Pedidos já enviados ao Bling que aguardam NF. Clique em um pedido para abrir os dados e emitir.','<button class="bsm bsm-w" onclick="FX.nfCls=1;fxVerificarBling()">Verificar no Bling</button>'+((CU&&CU.role==='admin')?' <button class="bsm bsm-w" onclick="fxCompararNfs()">Comparar NFs emitidas (padrão fiscal)</button>':''))
+   +'<div id="fx-cmp" style="margin-bottom:12px;"></div>'
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+k('Pendentes de emissão',T.length,null,'todos')+k('Pedido de venda (sem NF)',nV,'#B9770E','venda')+k('NF gerada, falta emitir',nG,'#1F5C2E','nfger')+k('A verificar',nN,null,'ver')+'</div>'
    +fxCard('Pedidos pendentes de emissão ('+L.length+')',fxTab([['Pedido'],['Cliente'],['Total','right'],['Situação no Bling'],['Validação'],['']],rows,820))
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Pedidos fechados antes do novo fluxo e as notas já emitidas não aparecem aqui.</div>';
