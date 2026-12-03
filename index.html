@@ -14427,13 +14427,13 @@ async function abrirFinPedidoAjusteModal(pedidoId){
   document.getElementById('fpa-pedido-label').textContent='— '+pedidoId+' · '+((p.cliente&&(p.cliente.razao||p.cliente.fantasia))||'—');
   const cmvPorRotulo=finCustoMedioPorRotulo();
   const cat=await carregarCatalogoAtivo();
-  const opts=cat.map(w=>`<option value="${w.nome}">${w.nome}</option>`).join('');
+  const opts=cat.slice().sort((x,y)=>(cmvPorRotulo[y.nome]?1:0)-(cmvPorRotulo[x.nome]?1:0)).map(w=>`<option value="${w.nome}">${w.nome}${cmvPorRotulo[w.nome]?'':' — sem custo cadastrado'}</option>`).join('');
   const div=document.getElementById('fpa-itens-lista');
   div.innerHTML=(p.items||[]).map((it,idx)=>{
     const rotuloResolvido=finResolverRotuloItem(pedidoId,it.nome,cmvPorRotulo);
     const semMatch=!rotuloResolvido;
     return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-      <div style="flex:1;font-size:11px;">${it.nome}${semMatch?' <span style="color:var(--red);">⚠️ sem match</span>':''}</div>
+      <div style="flex:1;font-size:11px;">${it.nome}${semMatch?' <span style="color:var(--red);">⚠️ sem custo cadastrado: registre a compra/importação deste rótulo em Importações, ou escolha outro rótulo que já tenha custo</span>':''}</div>
       <select class="mfi fpa-item-rotulo" data-item-nome="${it.nome.replace(/"/g,'&quot;')}" style="flex:1;">
         <option value="">— manter automático —</option>${opts}
       </select>
@@ -14935,7 +14935,7 @@ function renderFdVariaveis(ano,mes,pctPropriaPorVendedorCanal){
   h+=`</tbody><tfoot><tr style="border-top:2px solid var(--stripe);font-weight:bold;"><td style="padding:6px;" colspan="2">Total</td><td style="padding:6px;text-align:right;">${fmtBRL(totReceita)}</td><td style="padding:6px;text-align:right;">${fmtBRL(totCmv)}</td><td style="padding:6px;text-align:right;">${fmtBRL(totFrete)}</td><td colspan="4" style="padding:6px;text-align:right;">${fmtBRL(totImp)}</td><td style="padding:6px;text-align:right;">${fmtBRL(totCom)}</td><td style="padding:6px;text-align:right;">${fmtBRL(totReceita-totCmv-totFrete-totImp-totCom)}</td><td></td></tr></tfoot>`;
   h+='</table></div>';
   h+='<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><button class="bsm bsm-w" onclick="nfImpostosBackfill()">🧾 Ler impostos reais das NFs (XML)</button><span style="font-size:10px;color:var(--txt-mid);">● NF = imposto real do XML da nota; sem a marca = estimativa pelas alíquotas.</span></div>';
-  h+='<div style="font-size:10px;color:var(--txt-mid);margin-top:8px;">⚠️ = algum item do pedido ainda não bate com nenhum rótulo cadastrado (CMV considerado zero pra esse item) — clique em "🔧 Ajustar" pra indicar manualmente qual rótulo é, e pra lançar/corrigir o frete daquele pedido. O rótulo do dropdown vem do mesmo Catálogo de Produtos usado no resto do sistema. Comissão = receita do pedido × % de comissão do vendedor naquele canal/mês (mesmo cálculo do Painel de Comissões).</div>';
+  h+='<div style="font-size:10px;color:var(--txt-mid);margin-top:8px;">⚠️ = algum item do pedido não tem custo cadastrado (CMV considerado zero pra esse item). Isso acontece quando o rótulo ainda não tem nenhuma importação/compra lançada: o "🔧 Ajustar" só ajuda se o rótulo escolhido já tem custo. Para os demais, lance a compra em Importações. Use o Ajustar também pra indicar manualmente qual rótulo é, e pra lançar/corrigir o frete daquele pedido. O rótulo do dropdown vem do mesmo Catálogo de Produtos usado no resto do sistema. Comissão = receita do pedido × % de comissão do vendedor naquele canal/mês (mesmo cálculo do Painel de Comissões).</div>';
   div.innerHTML=h;
 }
 
