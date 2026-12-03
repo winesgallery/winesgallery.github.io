@@ -5025,7 +5025,7 @@ async function cobImportarC6(input){
     try{ lcRes=await lcRegistrarSobrasC6(sobras,file.name); }catch(e){ showToast('Base de lançamentos: '+e.message); }
     _c6Resumo='Resultado: '+linhas.length+' linhas, '+casados+' ligadas a pedidos, '+pagosNovos+' pagas agora, '+atrasados+' atrasadas, '+ignorados+' sem pedido no sistema'+(ignorados?' → '+lcRes.novas+' nova(s) na base de Lançamentos (A classificar), '+lcRes.pagas+' já paga(s)':'')+'.'+(aproxN?' Atenção: '+aproxN+' ligada(s) por aproximação (valor/vencimento levemente diferentes) — confira no histórico do pedido.':'');
     await carregarFluxo(); renderFinCob();
-    try{ await lcCarregarBases(false); await lcCarregar(); await lcSincronizar(); await lcCarregar(); try{ await lcReconciliarCreditos(); await lcCarregar(); }catch(e){ console.warn('reconciliar:',e.message); } const _a=await lcAutoConciliar(); if(_a.n){ _c6Resumo+=' '+_a.n+' parcela(s) atrasada(s) de pedidos antigos baixada(s) automaticamente (mesmo CNPJ ou nome, valor e vencimento; diferença de até 1,5% vira juros e multa).'; renderFinCob(); } await lcCarregar(); const _pl=document.getElementById('page-fin-lanc'); if(_pl&&_pl.classList.contains('active')){ window._lcAviso=_c6Resumo; lcDesenhar(); } }catch(e){ console.warn('lcSincronizar:',e.message); }
+    try{ await lcCarregarBases(false); await lcCarregar(); await lcSincronizar(); await lcCarregar(); try{ await lcReconciliarCreditos(); await lcCarregar(); }catch(e){ console.warn('reconciliar:',e.message); } try{ await lcDespAuto(); }catch(e){} const _a=await lcAutoConciliar(); if(_a.n){ _c6Resumo+=' '+_a.n+' parcela(s) atrasada(s) de pedidos antigos baixada(s) automaticamente (mesmo CNPJ ou nome, valor e vencimento; diferença de até 1,5% vira juros e multa).'; renderFinCob(); } await lcCarregar(); const _pl=document.getElementById('page-fin-lanc'); if(_pl&&_pl.classList.contains('active')){ window._lcAviso=_c6Resumo; lcDesenhar(); } }catch(e){ console.warn('lcSincronizar:',e.message); }
     try{ await atrasoAlertar(); }catch(e){ showToast('Alertas de atraso: '+e.message); }
     showToast('Arquivo do C6 importado: '+pagosNovos+' paga(s) agora',true);
   }catch(e){ if(info) info.textContent=''; showToast('Erro ao importar: '+e.message); }
@@ -12724,7 +12724,7 @@ function lcDesenhar(){
   const aviso=window._lcAviso?'<div style="font-size:11px;color:var(--txt-mid);margin-bottom:8px;">✔ '+nfEsc(window._lcAviso)+'</div>':'';
   const cab=com=>'<thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Data</th><th style="padding:6px;">Tipo</th><th style="padding:6px;">Cliente / descrição</th><th style="padding:6px;">Categoria</th><th style="padding:6px;text-align:center;">Canal</th><th style="padding:6px;">Origem</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;">Status</th>'+(com?'<th style="padding:6px;"></th>':'')+'</tr></thead>';
   const tabela=(arr,com)=>{ const a=arr.slice().sort((x,y)=>lcDataCaixa(x).localeCompare(lcDataCaixa(y))); return '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:820px;">'+cab(com)+'<tbody>'+a.slice(0,500).map(x=>lcLinhaTabela(x,com)).join('')+'</tbody></table></div>'+(a.length>500?'<div style="font-size:10px;color:var(--txt-mid);margin-top:4px;">Mostrando 500 de '+a.length+'. Use os filtros para refinar.</div>':''); };
-  if(lcTab==='conciliar'){ body.innerHTML=aviso+lcConciliarHtml(); return; }
+  if(lcTab==='conciliar'){ body.innerHTML=aviso+lcDuplHtml()+lcConciliarHtml(); return; }
   if(lcTab==='classificar'){
     const C=(lcCache||[]).filter(x=>x.a_classificar&&x.status!=='cancelado');
     if(!C.length){ body.innerHTML=aviso+'<div class="empty"><p>Nada a classificar. 🎉</p></div>'; return; }
@@ -12746,7 +12746,7 @@ function lcDesenhar(){
 }
 // ── Conciliação de despesas (fase 4D): linha do extrato x despesa já lançada, para não contar duas vezes ──
 function lcDespPares(){
-  const ext=(lcCache||[]).filter(x=>x.tipo==='despesa'&&x.origem==='c6_extrato'&&x.a_classificar&&x.status==='pago'&&lcValorEf(x)>=5);
+  const ext=(lcCache||[]).filter(x=>x.tipo==='despesa'&&x.origem==='c6_extrato'&&!x.conciliado&&x.status==='pago'&&lcValorEf(x)>=5);
   const des=(lcCache||[]).filter(x=>x.tipo==='despesa'&&(x.origem==='despesa'||x.origem==='comissao')&&!x.conciliado);
   const pares=[];
   ext.forEach(e=>{
@@ -12755,7 +12755,7 @@ function lcDespPares(){
     c.forEach(d=>pares.push({e,d,n:c.length}));
   });
   const usoD={}; pares.forEach(p=>{ usoD[p.d.id]=(usoD[p.d.id]||0)+1; });
-  pares.forEach(p=>{ p.unico=(p.n===1&&usoD[p.d.id]===1); });
+  pares.forEach(p=>{ p.unico=(p.n===1&&usoD[p.d.id]===1); p.nome=lcNomeParecido((p.e.contraparte||'')+' '+(p.e.descricao||''),(p.d.contraparte||'')+' '+(p.d.descricao||'')); });
   return pares;
 }
 function lcDespParesHtml(){
@@ -12772,8 +12772,20 @@ async function lcDespConciliar(){
   if(!sel.length){ showToast('Nenhum par marcado'); return; }
   const dups=new Set(); for(const p of sel){ if(dups.has(p.e.id)||dups.has(p.d.id)){ showToast('Uma linha ou despesa foi marcada em mais de um par: desmarque as repetidas'); return; } dups.add(p.e.id); dups.add(p.d.id); }
   if(!confirm('Conciliar '+sel.length+' par(es) extrato × despesa lançada ('+fmtBRL(sel.reduce((s,p)=>s+lcValorEf(p.e),0))+')?')) return;
-  const agora=new Date().toISOString(); let ok=0;
   try{
+    const ok=await lcDespAplicar(sel);
+    await lcCarregarBases(false); try{ await lcSincronizar(); }catch(e){} await lcCarregar(); lcDesenhar(); showToast(ok+' par(es) conciliado(s)',true);
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+// Concilia sozinho só o que é inequívoco: valor igual, data até 35 dias, nome parecido e par único dos dois lados
+async function lcDespAuto(){
+  const P=lcDespPares().filter(p=>p.unico&&p.nome&&!(p.d.origem==='comissao'&&p.d.status!=='pago'));
+  if(!P.length) return {n:0};
+  const n=await lcDespAplicar(P); await lcCarregarBases(false); await lcCarregar(); return {n};
+}
+async function lcDespAplicar(sel){
+  const agora=new Date().toISOString(); let ok=0;
+  {
     for(const p of sel){
       const dt=lcData10(p.e.data_pagamento);
       if(p.d.origem==='despesa'&&p.d.status!=='pago'&&p.d.origem_ref){
@@ -12788,8 +12800,8 @@ async function lcDespConciliar(){
       ok++;
     }
     try{ audit('editar','Conciliação de despesas: '+ok+' par(es)','financeiro'); }catch(e){}
-    await lcCarregarBases(false); try{ await lcSincronizar(); }catch(e){} await lcCarregar(); lcDesenhar(); showToast(ok+' par(es) conciliado(s)',true);
-  }catch(e){ showToast('Erro: '+e.message); }
+  }
+  return ok;
 }
 // ── Classificação em grupo (fase 4C): agrupa por favorecido, sugere categoria e só grava quando o usuário confirma ──
 let lcRegras={}, _lcRegrasOk=false;
@@ -13014,7 +13026,7 @@ async function lcImportarExtrato(input){
     try{ await lcSincronizar(); await lcCarregar(); }catch(e){}
     const res=await lcProcessarExtrato(linhas,file.name);
     await lcCarregar();
-    let auto={n:0}; try{ auto=await lcAutoConciliar(); await lcCarregar(); }catch(e){ console.warn('auto-conciliar:',e.message); }
+    let auto={n:0}; try{ auto=await lcAutoConciliar(); await lcCarregar(); const _d=await lcDespAuto(); if(_d.n) await lcCarregar(); }catch(e){ console.warn('auto-conciliar:',e.message); }
     window._lcAviso='Extrato '+file.name+': '+res.novas+' lançamento(s) novo(s) ('+res.aClassificar+' a classificar), '+res.conciliadas+' conciliado(s) com lançamentos que já existiam, '+res.repetidas+' já importado(s) antes.'+(auto.n?' '+auto.n+' parcela(s) baixada(s) automaticamente.':'');
     lcDesenhar(); showToast('Extrato importado',true);
   }catch(e){ showToast('Erro ao importar extrato: '+e.message); }
@@ -13108,6 +13120,40 @@ async function lcAutoConciliar(){
   for(const p of atras){ const a=cands.get(p.id); if(a.length===1&&uso[a[0].c.id]===1){ await lcBaixarParcela(p,{data:lcData10(a[0].c.data_pagamento),cand:a[0].c}); n++; } }
   if(n){ await lcCarregarBases(false); await lcSincronizar(); }
   return {n};
+}
+// ── Duplicidades: recebimento contado duas vezes (parcela do pedido já paga × boleto/Pix do C6 ainda ativo) ──
+function lcDuplicidades(){
+  const ped=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.tipo==='receita'&&x.status==='pago'&&x.documento);
+  const c6=(lcCache||[]).filter(x=>x.tipo==='receita'&&x.status==='pago'&&x.origem==='c6_boleto'&&x.documento);
+  const out=[];
+  ped.forEach(p=>{
+    const dp=lcData10(p.data_pagamento)||lcData10(p.data_vencimento); if(!dp) return;
+    c6.forEach(c=>{ if(c.documento!==p.documento) return; const dc=lcData10(c.data_pagamento); if(!dc) return;
+      const dv=Math.abs(lcValorEf(c)-Number(p.valor)); if(dv>Math.max(1,Number(p.valor)*0.015)) return;
+      if(Math.abs(lcDias(dc,dp))>40) return; out.push({p,c}); });
+  });
+  const np={}, nc={}; out.forEach(x=>{ np[x.p.id]=(np[x.p.id]||0)+1; nc[x.c.id]=(nc[x.c.id]||0)+1; });
+  out.forEach(x=>{ x.unico=(np[x.p.id]===1&&nc[x.c.id]===1); });
+  return out;
+}
+function lcDuplHtml(){
+  const D=lcDuplicidades(); window._lcDupl=D; if(!D.length) return '';
+  const U=D.filter(x=>x.unico), A=D.filter(x=>!x.unico);
+  const lin=(x,i,chk)=>'<label style="display:block;font-size:11px;padding:3px 0;border-top:1px solid var(--stripe);line-height:1.4;">'+(chk?'<input type="checkbox" class="lc-dp" value="'+i+'" checked> ':'')+'<b>'+nfEsc(x.p.contraparte||'—')+'</b> · parcela '+fmtBRL(x.p.valor)+' (paga em '+chBR(lcData10(x.p.data_pagamento)||'')+') ⇄ boleto C6 '+fmtBRL(lcValorEf(x.c))+' (pago em '+chBR(lcData10(x.c.data_pagamento))+')</label>';
+  return '<div style="margin-bottom:14px;padding:12px;border:1px solid #E6A0A0;background:#FFF1F0;border-radius:8px;"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">⚠ '+D.length+' possível(is) recebimento(s) contado(s) em dobro</div>'+
+    '<div style="font-size:11px;color:var(--txt-mid);margin-bottom:6px;line-height:1.5;">A parcela do pedido já consta como paga e o boleto do C6 também está ativo como receita. Os pares únicos podem ser resolvidos aqui: a parcela fica com a data real do boleto, o boleto duplicado sai e a diferença vira “Juros e multa”.</div>'+
+    (U.length?'<div style="max-height:220px;overflow:auto;background:var(--white);padding:4px 8px;border-radius:6px;">'+U.map(x=>lin(x,D.indexOf(x),true)).join('')+'</div><button class="btn-grn" style="padding:7px 14px;margin-top:8px;" onclick="lcDuplResolver()">✔ Resolver os pares marcados</button>':'')+
+    (A.length?'<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:11px;">'+A.length+' caso(s) ambíguo(s) (várias parcelas ou boletos parecidos): conferir à mão</summary><div style="max-height:200px;overflow:auto;background:var(--white);padding:4px 8px;border-radius:6px;margin-top:4px;">'+A.map(x=>lin(x,0,false)).join('')+'</div></details>':'')+'</div>';
+}
+async function lcDuplResolver(){
+  const sel=[...document.querySelectorAll('.lc-dp:checked')].map(e=>(window._lcDupl||[])[Number(e.value)]).filter(Boolean);
+  if(!sel.length){ showToast('Nenhum par marcado'); return; }
+  if(!confirm('Resolver '+sel.length+' duplicidade(s) de recebimento?')) return;
+  try{
+    for(const x of sel) await lcBaixarParcela(x.p,{data:lcData10(x.c.data_pagamento),cand:x.c});
+    try{ audit('editar','Duplicidades de recebimento resolvidas: '+sel.length,'financeiro'); }catch(e){}
+    await lcCarregarBases(false); try{ await lcSincronizar(); }catch(e){} await lcCarregar(); lcDesenhar(); showToast(sel.length+' duplicidade(s) resolvida(s)',true);
+  }catch(e){ showToast('Erro: '+e.message); }
 }
 function lcConciliarHtml(){
   const {atras,pool}=lcConciliarDados();
