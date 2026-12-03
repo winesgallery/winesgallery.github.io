@@ -306,6 +306,11 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 .ft-steps li{counter-increment:s;position:relative;padding:6px 0 6px 34px;font-size:12px;color:var(--txt);line-height:1.45;}
 .ft-steps li::before{content:counter(s);position:absolute;left:0;top:5px;width:22px;height:22px;border-radius:50%;background:var(--wine);color:var(--gold);font-size:11px;font-weight:700;text-align:center;line-height:22px;}
 .ft-ul{margin:0;padding-left:18px;font-size:12px;color:var(--txt);line-height:1.6;}
+.fm-tabs{display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 26px 0;background:var(--cream);border-bottom:1px solid var(--stripe);}
+.fm-tabs-t{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--wine);margin-right:10px;}
+.fm-tab{border:none;background:none;padding:8px 14px;font-size:12px;font-weight:600;color:var(--txt-mid);cursor:pointer;border-bottom:3px solid transparent;}
+.fm-tab:hover{color:var(--wine);}
+.fm-tab.on{color:var(--wine);border-bottom-color:var(--gold);}
 .fm-enter{display:flex;align-items:center;justify-content:space-between;margin:6px 12px 10px;padding:10px 12px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;font-weight:700;cursor:pointer;}
 .fm-enter:hover{background:var(--gold);color:var(--wine);}
 @media(max-width:700px){
@@ -516,64 +521,26 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
     <nav class="sb-nav" id="fm-nav" style="display:none;">
       <div class="fm-head"><div class="fm-ico">💰</div><div><div class="fm-t">Financeiro</div><div class="fm-s">Módulo</div></div></div>
       <div class="fm-back" onclick="finModuloSair()">← Voltar ao sistema</div>
-      <div class="fm-sec" id="sb-fv" style="display:none;">Visão geral</div>
-      <div class="ni" id="nav-fin-hoje" onclick="showPage('fin-hoje')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
+      <div class="ni" id="nav-area-painel" onclick="finArea('painel')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Painel <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
       </div>
-      <div class="ni" id="nav-fin-dashboard" onclick="showPage('fin-dashboard')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 13v4M12 9v8M16 6v11"/></svg>Dashboard Financeiro <span class="rpill rp-a">ADM</span>
+      <div class="ni" id="nav-area-faturamento" onclick="finArea('faturamento')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Faturamento
       </div>
-      <div class="ni" id="nav-fin-receitas" onclick="showPage('fin-receitas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>Receitas &amp; Fluxo de Caixa <span class="rpill rp-a">ADM</span>
+      <div class="ni" id="nav-area-receber" onclick="finArea('receber')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Receber
       </div>
-      <div class="fm-sec" id="sb-fr" style="display:none;">Receber</div>
-      <div class="ni" id="nav-fin-t-pag-pedido" onclick="showPage('fin-t-pag-pedido')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Pagamentos dos pedidos <span class="fm-new">novo</span>
+      <div class="ni" id="nav-area-pagar" onclick="finArea('pagar')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Pagar
       </div>
-      <div class="ni" id="nav-fin-t-validacao" onclick="showPage('fin-t-validacao')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Validação de cobranças <span class="fm-new">novo</span>
+      <div class="ni" id="nav-area-banco" onclick="finArea('banco')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7"/></svg>Banco
       </div>
-      <div class="ni" id="nav-fin-t-boleto" onclick="showPage('fin-t-boleto')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Emissão de boleto <span class="fm-new">novo</span>
+      <div class="ni" id="nav-area-contab" onclick="finArea('contab')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5z"/><path d="M4 19.5V22h16"/></svg>Contabilidade
       </div>
-      <div class="ni" id="nav-fin-t-link" onclick="showPage('fin-t-link')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Link de pagamento <span class="fm-new">novo</span>
-      </div>
-      <div class="ni" id="nav-fin-t-atraso" onclick="showPage('fin-t-atraso')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16h.01"/></svg>Clientes em atraso <span class="fm-new">novo</span>
-      </div>
-      <div class="ni" id="nav-fin-cobranca" onclick="showPage('fin-cobranca')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cobrança
-      </div>
-      <div class="fm-sec" id="sb-ff" style="display:none;">Fiscal</div>
-      <div class="ni" id="nav-fin-t-nf-fila" onclick="showPage('fin-t-nf-fila')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>NF a emitir <span class="fm-new">novo</span>
-      </div>
-      <div class="ni" id="nav-fin-t-nf-emitir" onclick="showPage('fin-t-nf-emitir')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Emissão de NF <span class="fm-new">novo</span>
-      </div>
-      <div class="ni" id="nav-fin-nf" onclick="showPage('fin-nf')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Notas Fiscais
-      </div>
-      <div class="fm-sec" id="sb-fp" style="display:none;">Pagar</div>
-      <div class="ni" id="nav-fin-despesas" onclick="showPage('fin-despesas')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Despesas &amp; Custos <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-t-fornec" onclick="showPage('fin-t-fornec')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Fornecedores e custos fixos <span class="fm-new">novo</span>
-      </div>
-      <div class="ni" id="nav-fin-pagamentos" onclick="showPage('fin-pagamentos')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Pagamentos C6
-      </div>
-      <div class="ni" id="nav-fin-frete" onclick="showPage('fin-frete')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Frete a conciliar
-      </div>
-      <div class="fm-sec" id="sb-fb" style="display:none;">Banco</div>
-      <div class="ni" id="nav-fin-lanc" onclick="showPage('fin-lanc')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lançamentos (base única) <span class="rpill rp-a">ADM</span>
-      </div>
-      <div class="ni" id="nav-fin-t-concil" onclick="showPage('fin-t-concil')" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 01-15 6.7L3 16M3 12a9 9 0 0115-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Conciliação automática <span class="fm-new">novo</span>
+      <div class="ni" id="nav-area-config" onclick="finArea('config')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Configurações
       </div>
         </nav>
     <div class="fm-enter" id="fm-enter" style="display:none;" onclick="finModuloAbrir()"><span>💰 Financeiro</span><span>→</span></div>
@@ -595,6 +562,8 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
         <div style="font-size:11px;color:var(--gold-light);" id="tb-user"></div>
       </div>
     </div>
+
+    <div id="fm-tabs" class="fm-tabs" style="display:none;"></div>
 
     <!-- DASHBOARD 1: PEDIDOS -->
     <div class="page active" id="page-dash">
@@ -1662,8 +1631,8 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div id="pg-body"></div>
     </div>
 
+
     <div class="page" id="page-fin-t-pag-pedido"><div id="ft-fin-t-pag-pedido"></div></div>
-    <div class="page" id="page-fin-t-validacao"><div id="ft-fin-t-validacao"></div></div>
     <div class="page" id="page-fin-t-boleto"><div id="ft-fin-t-boleto"></div></div>
     <div class="page" id="page-fin-t-link"><div id="ft-fin-t-link"></div></div>
     <div class="page" id="page-fin-t-atraso"><div id="ft-fin-t-atraso"></div></div>
@@ -1671,6 +1640,15 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
     <div class="page" id="page-fin-t-nf-emitir"><div id="ft-fin-t-nf-emitir"></div></div>
     <div class="page" id="page-fin-t-fornec"><div id="ft-fin-t-fornec"></div></div>
     <div class="page" id="page-fin-t-concil"><div id="ft-fin-t-concil"></div></div>
+    <div class="page" id="page-fin-t-ctb-plano"><div id="ft-fin-t-ctb-plano"></div></div>
+    <div class="page" id="page-fin-t-ctb-cc"><div id="ft-fin-t-ctb-cc"></div></div>
+    <div class="page" id="page-fin-t-ctb-regras"><div id="ft-fin-t-ctb-regras"></div></div>
+    <div class="page" id="page-fin-t-ctb-fechamento"><div id="ft-fin-t-ctb-fechamento"></div></div>
+    <div class="page" id="page-fin-t-ctb-contador"><div id="ft-fin-t-ctb-contador"></div></div>
+    <div class="page" id="page-fin-t-ctb-relat"><div id="ft-fin-t-ctb-relat"></div></div>
+    <div class="page" id="page-fin-t-cfg-alcadas"><div id="ft-fin-t-cfg-alcadas"></div></div>
+    <div class="page" id="page-fin-t-cfg-integr"><div id="ft-fin-t-cfg-integr"></div></div>
+    <div class="page" id="page-fin-t-cfg-naturezas"><div id="ft-fin-t-cfg-naturezas"></div></div>
 
     <div class="page" id="page-fin-hoje">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
@@ -6576,14 +6554,22 @@ const MENUS_ADM=[
   {key:'fin-despesas',    label:'Financeiro — Despesas',  defaultGerente:false},
   {key:'fin-dashboard',   label:'Financeiro — Dashboard', defaultGerente:false},
   {key:'fin-t-pag-pedido', label:'Financeiro — Pagamentos dos pedidos', defaultGerente:false},
-  {key:'fin-t-validacao', label:'Financeiro — Validação de cobranças', defaultGerente:false},
-  {key:'fin-t-boleto', label:'Financeiro — Emissão de boleto', defaultGerente:false},
-  {key:'fin-t-link', label:'Financeiro — Link de pagamento', defaultGerente:false},
-  {key:'fin-t-atraso', label:'Financeiro — Clientes em atraso', defaultGerente:false},
-  {key:'fin-t-nf-fila', label:'Financeiro — NF a emitir', defaultGerente:false},
+  {key:'fin-t-boleto', label:'Financeiro — Boletos', defaultGerente:false},
+  {key:'fin-t-link', label:'Financeiro — Links de pagamento (cartão)', defaultGerente:false},
+  {key:'fin-t-atraso', label:'Financeiro — Em atraso', defaultGerente:false},
+  {key:'fin-t-nf-fila', label:'Financeiro — Fila e validação', defaultGerente:false},
   {key:'fin-t-nf-emitir', label:'Financeiro — Emissão de NF', defaultGerente:false},
   {key:'fin-t-fornec', label:'Financeiro — Fornecedores e custos fixos', defaultGerente:false},
   {key:'fin-t-concil', label:'Financeiro — Conciliação automática', defaultGerente:false},
+  {key:'fin-t-ctb-plano', label:'Financeiro — Plano de contas', defaultGerente:false},
+  {key:'fin-t-ctb-cc', label:'Financeiro — Centros de custo', defaultGerente:false},
+  {key:'fin-t-ctb-regras', label:'Financeiro — Regras de classificação', defaultGerente:false},
+  {key:'fin-t-ctb-fechamento', label:'Financeiro — Fechamento do mês', defaultGerente:false},
+  {key:'fin-t-ctb-contador', label:'Financeiro — Envio ao contador', defaultGerente:false},
+  {key:'fin-t-ctb-relat', label:'Financeiro — Relatórios', defaultGerente:false},
+  {key:'fin-t-cfg-alcadas', label:'Financeiro — Alçadas e aprovação', defaultGerente:false},
+  {key:'fin-t-cfg-integr', label:'Financeiro — Contas bancárias e integrações', defaultGerente:false},
+  {key:'fin-t-cfg-naturezas', label:'Financeiro — Naturezas de operação e CFOP', defaultGerente:false},
   {key:'plan-home',       label:'Plano Comercial B2C — Premissas', defaultGerente:false},
   {key:'plano-b2c-consolidado', label:'Plano Comercial B2C — Consolidado', defaultGerente:false},
   {key:'plano-geral-consolidado', label:'Plano Comercial — Consolidado Geral', defaultGerente:false},
@@ -6593,6 +6579,7 @@ let permissoesCache={};
 function menuPermitido(k){
   if(CU?.role==='admin')return true;
   const g=CU?.role==='gerente'||CU?.role==='coordenador';
+  if(String(k).indexOf('fin-t-ctb-')===0||String(k).indexOf('fin-t-cfg-')===0){ return ehFin()||permissoesCache[CU?.user]?.[k]===true; }
   if((String(k).indexOf('fin-t-')===0||k==='fin-nf'||k==='fin-cobranca'||k==='fin-frete'||k==='fin-pagamentos'||k==='fin-lanc'||k==='fin-hoje')&&(ehGerAdm()||ehFin()))return true;
   if(k==='docs-vendedor'&&ehGerAdm())return true;
   if((k==='log-envios'||k==='log-dash')&&(ehGerAdm()||ehFin()||CU?.categoria==='log_analista'))return true;
@@ -6603,9 +6590,8 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulo Financeiro: troca o menu lateral inteiro (como um sistema dentro do sistema) ──
-const FM_KEYS=['fin-hoje','fin-dashboard','fin-receitas','fin-t-pag-pedido','fin-t-validacao','fin-t-boleto','fin-t-link','fin-t-atraso','fin-cobranca','fin-t-nf-fila','fin-t-nf-emitir','fin-nf','fin-despesas','fin-t-fornec','fin-pagamentos','fin-frete','fin-lanc','fin-t-concil'];
 let FM_ON=false, FM_VOLTAR='dash';
-function finModuloPodeVer(){ return CU?.role==='admin' || FM_KEYS.some(k=>menuPermitido(k)); }
+function finModuloPodeVer(){ return CU?.role==='admin' || finKeys().some(k=>menuPermitido(k)); }
 function finModuloMostrar(on){
   const mn=document.getElementById('main-nav'), fn=document.getElementById('fm-nav'), en=document.getElementById('fm-enter'), sb=document.querySelector('.sidebar');
   if(!mn||!fn) return;
@@ -6618,7 +6604,7 @@ function finModuloMostrar(on){
   if(st) st.textContent=on?'Receber, pagar, banco e fiscal em um só lugar':'Importadora de Vinhos Boutique e de Rótulos Exclusivos';
 }
 function finModuloAbrir(){
-  const k=FM_KEYS.find(k=>menuPermitido(k)||CU?.role==='admin'); if(!k) return;
+  const k=finKeys().find(k=>menuPermitido(k)||CU?.role==='admin'); if(!k) return;
   showPage(k);
 }
 function finModuloSair(){ showPage(FM_VOLTAR||'dash'); }
@@ -6626,8 +6612,25 @@ function finModuloSync(name){
   const dentro=String(name).indexOf('fin-')===0;
   if(!dentro) FM_VOLTAR=name;
   if(dentro!==FM_ON) finModuloMostrar(dentro);
+  finTabsRender(name);
 }
-// ── Telas do módulo Financeiro (desenho das telas novas; a lógica entra por etapas) ──
+// ── Telas e áreas do módulo Financeiro ──
+const FIN_AREAS=[{"k": "painel", "t": "Painel", "tabs": [["fin-hoje", "Hoje"], ["fin-dashboard", "Dashboard"], ["fin-receitas", "Fluxo de caixa"]]}, {"k": "faturamento", "t": "Faturamento", "tabs": [["fin-t-nf-fila", "Fila e validação"], ["fin-t-nf-emitir", "Emissão de NF"], ["fin-t-boleto", "Boletos"], ["fin-t-link", "Links de pagamento"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "tabs": [["fin-t-pag-pedido", "Pagamentos dos pedidos"], ["fin-t-atraso", "Em atraso"], ["fin-cobranca", "Cobrança"]]}, {"k": "pagar", "t": "Pagar", "tabs": [["fin-despesas", "Lançar e contas a pagar"], ["fin-t-fornec", "Fornecedores e custos fixos"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-frete", "Frete a conciliar"]]}, {"k": "banco", "t": "Banco", "tabs": [["fin-lanc", "Extrato e lançamentos"], ["fin-t-concil", "Conciliação automática"]]}, {"k": "contab", "t": "Contabilidade", "tabs": [["fin-t-ctb-plano", "Plano de contas"], ["fin-t-ctb-cc", "Centros de custo"], ["fin-t-ctb-regras", "Regras de classificação"], ["fin-t-ctb-fechamento", "Fechamento do mês"], ["fin-t-ctb-contador", "Envio ao contador"], ["fin-t-ctb-relat", "Relatórios"]]}, {"k": "config", "t": "Configurações", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}];
+function finKeys(){ return FIN_AREAS.reduce((a,x)=>a.concat(x.tabs.map(t=>t[0])),[]); }
+function finAreaDe(page){ return FIN_AREAS.find(a=>a.tabs.some(t=>t[0]===page)); }
+function finAreaTabs(a){ return a.tabs.filter(t=>CU?.role==='admin'||menuPermitido(t[0])); }
+function finArea(k){ const a=FIN_AREAS.find(x=>x.k===k); if(!a) return; const t=finAreaTabs(a)[0]; if(t) showPage(t[0]); }
+function finAplicarMenu(){
+  FIN_AREAS.forEach(a=>{ const el=document.getElementById('nav-area-'+a.k); if(el) el.style.display=finAreaTabs(a).length?'flex':'none'; });
+}
+function finTabsRender(page){
+  const bar=document.getElementById('fm-tabs'); if(!bar) return;
+  const a=finAreaDe(page);
+  document.querySelectorAll('#fm-nav .ni').forEach(n=>n.classList.toggle('active',!!a&&n.id==='nav-area-'+a.k));
+  if(!a){ bar.style.display='none'; bar.innerHTML=''; return; }
+  bar.style.display='flex';
+  bar.innerHTML='<span class="fm-tabs-t">'+nfEsc(a.t)+'</span>'+finAreaTabs(a).map(t=>'<button class="fm-tab'+(t[0]===page?' on':'')+'" onclick="showPage(\''+t[0]+'\')">'+nfEsc(t[1])+'</button>').join('');
+}
 const FIN_ST={cons:['Em construção · dá para fazer agora','ft-cons'],c6:['Estrutura agora · automático com o C6','ft-c6'],bling:['Depende do Bling (permissão de notas)','ft-bling']};
 const FIN_TELAS={
  "fin-t-pag-pedido": {
@@ -6658,33 +6661,8 @@ const FIN_TELAS={
   "q": "Financeiro, adm de vendas e vendedor responsável.",
   "d": "Hoje: parcelas já lançadas na base única. Pix e cartão em tempo real: API do C6."
  },
- "fin-t-validacao": {
-  "t": "Validação de cobranças",
-  "st": "cons",
-  "r": "Garante que a NF e os boletos saem corretos e iguais ao pedido, antes de emitir.",
-  "f": [
-   "O pedido fechado entra na fila de validação.",
-   "O sistema confere sozinho: dados obrigatórios completos, soma das parcelas igual ao total, vencimentos de acordo com a condição e cliente sem atraso ou bloqueio.",
-   "Tudo certo: segue para a emissão de NF e de boletos.",
-   "Algo fora do padrão: o financeiro devolve ao vendedor com o motivo, ou aprova com justificativa."
-  ],
-  "m": [
-   "Pedido, cliente e valor",
-   "Resultado de cada conferência (ok, atenção ou erro)",
-   "Motivo da devolução",
-   "Quem aprovou e quando"
-  ],
-  "a": [
-   "Aprovar",
-   "Devolver ao vendedor com motivo",
-   "Aprovar com justificativa",
-   "Ver histórico"
-  ],
-  "q": "Financeiro e adm de vendas.",
-  "d": "Usa dados que já existem no pedido. Pode ser construída agora."
- },
  "fin-t-boleto": {
-  "t": "Emissão de boleto",
+  "t": "Boletos",
   "st": "c6",
   "r": "Emitir o boleto com Pix de cada parcela pelo próprio sistema, em paralelo à NF, sem digitar no banco.",
   "f": [
@@ -6710,7 +6688,7 @@ const FIN_TELAS={
   "d": "API de Boleto com Pix do C6 (cadastro de desenvolvedor em andamento). Até lá a tela fica pronta e desligada."
  },
  "fin-t-link": {
-  "t": "Link de pagamento (cartão)",
+  "t": "Links de pagamento (cartão)",
   "st": "c6",
   "r": "O cliente que paga no cartão recebe um link gerado pelo vendedor no próprio pedido.",
   "f": [
@@ -6735,9 +6713,9 @@ const FIN_TELAS={
   "d": "Checkout do C6."
  },
  "fin-t-atraso": {
-  "t": "Clientes em atraso",
+  "t": "Em atraso",
   "st": "cons",
-  "r": "Mostra de uma vez quem está devendo, com a NF e o boleto correspondentes.",
+  "r": "Quadro de consulta: quem está devendo, com a NF e o boleto correspondentes. A ação de cobrar fica na aba Cobrança.",
   "f": [
    "A parcela vence sem pagamento.",
    "O cliente aparece aqui com a NF, o boleto em aberto, os dias de atraso e o valor.",
@@ -6763,25 +6741,27 @@ const FIN_TELAS={
   "d": "Dados atuais (lançamentos e NF). Boleto e baixa automáticos com o C6."
  },
  "fin-t-nf-fila": {
-  "t": "NF a emitir",
+  "t": "Fila e validação",
   "st": "bling",
-  "r": "Fila dos pedidos em que o vendedor pediu a NF. Substitui o botão 'Enviar ao Bling'.",
+  "r": "Pedidos em que o vendedor pediu a NF. Antes de emitir, o sistema valida pedido, parcelas e cliente. Substitui o botão \"Enviar ao Bling\".",
   "f": [
    "O vendedor fecha o pedido e clica em Solicitar emissão de NF.",
    "O pedido entra na fila com a situação Aguardando.",
-   "O financeiro abre o pedido em Emissão de NF e confere.",
-   "A situação segue: Em conferência, Emitida ou Devolvida ao vendedor."
+   "O sistema confere sozinho: dados obrigatórios completos, soma das parcelas igual ao total, vencimentos de acordo com a condição e cliente sem atraso ou bloqueio.",
+   "Tudo certo: o financeiro abre a Emissão de NF e os boletos são preparados em paralelo.",
+   "Algo fora do padrão: o financeiro devolve ao vendedor com o motivo, ou libera com justificativa."
   ],
   "m": [
    "Pedido, cliente e vendedor",
-   "Natureza da operação",
-   "Valor",
-   "Situação",
+   "Natureza da operação e valor",
+   "Resultado de cada conferência (ok, atenção ou erro)",
+   "Situação: aguardando, em conferência, devolvida ou emitida",
    "Tempo na fila"
   ],
   "a": [
    "Abrir para emitir",
-   "Devolver ao vendedor",
+   "Devolver ao vendedor com motivo",
+   "Liberar com justificativa",
    "Filtrar por situação"
   ],
   "q": "Financeiro opera; o vendedor vê a situação do seu pedido.",
@@ -6799,21 +6779,23 @@ const FIN_TELAS={
    "O financeiro confirma o envio ao SEFAZ. Ao autorizar, PDF e XML são gravados no sistema."
   ],
   "m": [
-   "Cliente e endereço",
-   "Natureza e CFOP",
-   "Itens: código, descrição, NCM, origem, unidade, quantidade e valor",
-   "Impostos calculados pelo Bling",
-   "Transporte, parcelas e observações"
+   "Cabeçalho: tipo de saída, série, número, natureza, datas, regime, finalidade, indicador de presença",
+   "Destinatário: contato, CPF ou CNPJ, endereço, contribuinte (consumidor final)",
+   "Itens: código, descrição, NCM, CEST, origem, unidade, quantidade, valor, pesos, informações adicionais",
+   "Transporte: frete por conta, transportador, volumes, veículo",
+   "Parcelas e forma de pagamento; observações",
+   "Conferência: CFOP e ICMS que o Bling calculou, total da NF"
   ],
   "a": [
-   "Editar os campos de cada item",
-   "Gerar a NF",
+   "Editar os campos que a API do Bling aceita",
+   "Gerar a NF no Bling",
+   "Conferir CFOP, ICMS e totais devolvidos",
    "Enviar ao SEFAZ",
    "Baixar PDF e XML",
    "Devolver ao vendedor"
   ],
   "q": "Financeiro. Quem aprova a emissão ainda será definido.",
-  "d": "API do Bling com permissão de notas e a lista de validações do Gustavo. Cancelamento e carta de correção seguem no Bling."
+  "d": "API do Bling com permissão de notas. Pela documentação, a API aceita cabeçalho, destinatário, itens (NCM, CEST, origem, unidade, pesos), transporte e parcelas. CFOP e ICMS voltam só para leitura. IPI, PIS e COFINS, IBS, CBS, IS e retenções não aparecem como campos da NF: o Bling os calcula pela natureza e pelo cadastro do produto. Falta um teste de leitura real para confirmar."
  },
  "fin-t-fornec": {
   "t": "Fornecedores e custos fixos",
@@ -6861,6 +6843,237 @@ const FIN_TELAS={
   ],
   "q": "Financeiro.",
   "d": "Hoje o extrato entra por arquivo e a conciliação manual já funciona em Lançamentos. Automática com a API do C6."
+ },
+ "fin-t-ctb-plano": {
+  "t": "Plano de contas",
+  "st": "cons",
+  "r": "Lista as contas contábeis que o contador usa. Toda categoria do financeiro aponta para uma conta.",
+  "f": [
+   "Importa o plano de contas que o contador já usa.",
+   "Cada categoria e natureza do sistema é ligada a uma conta.",
+   "Todo lançamento novo exige categoria, e a conta vem dela.",
+   "Se o contador pedir ajuste, muda só aqui."
+  ],
+  "m": [
+   "Código e nome da conta",
+   "Tipo: receita, custo, despesa, ativo ou passivo",
+   "Conta pai (hierarquia)",
+   "Situação: ativa ou inativa"
+  ],
+  "a": [
+   "Importar do contador",
+   "Cadastrar e editar",
+   "Inativar"
+  ],
+  "q": "Financeiro e contador.",
+  "d": "Plano de contas do contador (planilha ou arquivo). Pode ser construída agora.",
+  "sub": [
+   "Receitas",
+   "Custos (CMV)",
+   "Despesas operacionais",
+   "Ativo e passivo"
+  ]
+ },
+ "fin-t-ctb-cc": {
+  "t": "Centros de custo",
+  "st": "cons",
+  "r": "Define onde cada gasto ou receita é apropriado (marca, canal, departamento, projeto), para ver o resultado por centro.",
+  "f": [
+   "Cadastra os centros de custo (exemplos: B2B, B2C, Logística, Administrativo, cada marca).",
+   "Receita e despesa recebem o centro no lançamento ou por regra.",
+   "Gasto comum a vários centros é rateado por percentual.",
+   "Os relatórios abrem o resultado por centro."
+  ],
+  "m": [
+   "Centro, código e responsável",
+   "Percentuais de rateio",
+   "Lançamentos apropriados a cada centro",
+   "Situação: ativo ou inativo"
+  ],
+  "a": [
+   "Cadastrar e editar centros",
+   "Definir rateios",
+   "Reclassificar lançamentos de um centro para outro"
+  ],
+  "q": "Financeiro; consulta do Gustavo.",
+  "d": "Lista de centros a definir com você e com o contador. Pode ser construída agora.",
+  "sub": [
+   "Cadastro",
+   "Rateios"
+  ]
+ },
+ "fin-t-ctb-regras": {
+  "t": "Regras de classificação",
+  "st": "cons",
+  "r": "Ensina o sistema a classificar sozinho as linhas do extrato e as despesas, reduzindo o que cai em A classificar.",
+  "f": [
+   "Você classifica uma linha manualmente uma vez.",
+   "O sistema sugere criar uma regra (por fornecedor, descrição ou valor).",
+   "Daí em diante, linhas parecidas já entram com categoria, conta e centro de custo.",
+   "O que não casa com nenhuma regra segue para A classificar."
+  ],
+  "m": [
+   "Condição (fornecedor, texto ou valor)",
+   "Categoria, conta contábil e centro de custo aplicados",
+   "Quantas linhas cada regra já classificou"
+  ],
+  "a": [
+   "Criar, editar e desligar regras",
+   "Aplicar a regra a linhas antigas"
+  ],
+  "q": "Financeiro (Geane) e Gustavo.",
+  "d": "Plano de contas e centros de custo cadastrados antes."
+ },
+ "fin-t-ctb-fechamento": {
+  "t": "Fechamento do mês",
+  "st": "cons",
+  "r": "Trava o mês depois de conferido, para que os números enviados ao contador não mudem.",
+  "f": [
+   "O sistema monta o checklist do mês: nada a classificar, tudo conciliado, NFs de entrada e saída conferidas, folha e custos fixos lançados.",
+   "O financeiro resolve as pendências listadas.",
+   "Mês fechado: os lançamentos ficam travados.",
+   "Só o administrador reabre um mês fechado, com registro de quem e por quê."
+  ],
+  "m": [
+   "Checklist do mês com pendências",
+   "Situação: aberto, em conferência ou fechado",
+   "Quem fechou e quando"
+  ],
+  "a": [
+   "Fechar o mês",
+   "Reabrir (administrador)",
+   "Ver pendências"
+  ],
+  "q": "Financeiro; reabertura só do administrador.",
+  "d": "Plano de contas, conciliação e classificação em dia."
+ },
+ "fin-t-ctb-contador": {
+  "t": "Envio ao contador",
+  "st": "cons",
+  "r": "Monta e envia todo mês o pacote de dados que o contador precisa, sem montar planilha à mão.",
+  "f": [
+   "No fechamento, o sistema monta o pacote do mês.",
+   "O pacote reúne: lançamentos por conta e centro de custo, extrato conciliado, XML e PDF das NFs de saída e de entrada, folha e comprovantes de pagamento.",
+   "O financeiro confere e envia por e-mail ou link ao contador.",
+   "Cada envio fica registrado, e o contador pode pedir reenvio."
+  ],
+  "m": [
+   "Pacote do mês e seu conteúdo",
+   "Histórico de envios (data, quem enviou, para quem)",
+   "Pendências que o contador apontou"
+  ],
+  "a": [
+   "Gerar o pacote",
+   "Enviar",
+   "Reenviar",
+   "Baixar tudo em um arquivo"
+  ],
+  "q": "Financeiro; contador recebe.",
+  "d": "Formato que o contador exige (a combinar com ele) e o fechamento do mês."
+ },
+ "fin-t-ctb-relat": {
+  "t": "Relatórios",
+  "st": "cons",
+  "r": "Relatórios gerenciais e contábeis a partir da base única, para você e para o contador.",
+  "f": [
+   "Escolhe o relatório, o período e o centro de custo.",
+   "O sistema monta a partir dos lançamentos já classificados.",
+   "Exporta em PDF ou Excel ou envia ao contador."
+  ],
+  "m": [
+   "DRE por mês, centro de custo, marca e canal",
+   "Balancete",
+   "Fluxo de caixa realizado e projetado",
+   "Contas a pagar e a receber por vencimento",
+   "Razão por conta",
+   "Impostos sobre vendas"
+  ],
+  "a": [
+   "Filtrar por período e centro",
+   "Exportar PDF ou Excel",
+   "Enviar ao contador"
+  ],
+  "q": "Gustavo, financeiro e contador.",
+  "d": "Plano de contas e centros de custo; classificação em dia.",
+  "sub": [
+   "Resultado (DRE)",
+   "Caixa",
+   "Contas a pagar e receber",
+   "Fiscal e impostos"
+  ]
+ },
+ "fin-t-cfg-alcadas": {
+  "t": "Alçadas e aprovação",
+  "st": "cons",
+  "r": "Define quem aprova pagamentos e a partir de que valor. A aprovação é feita uma vez ao dia.",
+  "f": [
+   "Define o valor da alçada (hoje R$ 1,00, ou seja, todo pagamento precisa de aprovação).",
+   "Pagamentos acima da alçada entram na fila de aprovação.",
+   "O administrador aprova em lote uma vez ao dia, na tela Hoje.",
+   "Cada aprovação fica registrada."
+  ],
+  "m": [
+   "Valor da alçada e frequência",
+   "Quem pode aprovar",
+   "Histórico de aprovações"
+  ],
+  "a": [
+   "Alterar a alçada",
+   "Definir aprovadores"
+  ],
+  "q": "Administrador.",
+  "d": "Já existe: a alçada fica hoje na tela Usuários.",
+  "link": [
+   "users",
+   "Abrir a alçada em Usuários"
+  ]
+ },
+ "fin-t-cfg-integr": {
+  "t": "Contas bancárias e integrações",
+  "st": "c6",
+  "r": "Mostra a conexão com o C6 e o Bling e se está tudo funcionando.",
+  "f": [
+   "Cadastra a conta bancária da empresa (C6 PJ).",
+   "Guarda a situação das chaves de API do C6 e a conexão com o Bling.",
+   "Mostra o último aviso recebido e erros de comunicação.",
+   "Permite ligar e desligar cada integração."
+  ],
+  "m": [
+   "Conta bancária e situação",
+   "Conexão com C6 e Bling (ligada, desligada ou com erro)",
+   "Último aviso do banco",
+   "Simulador de pagamentos para teste"
+  ],
+  "a": [
+   "Ligar ou desligar uma integração",
+   "Testar a conexão",
+   "Reautorizar o Bling"
+  ],
+  "q": "Administrador.",
+  "d": "Chaves de API do C6 (cadastro de desenvolvedor em andamento) e reautorização do Bling."
+ },
+ "fin-t-cfg-naturezas": {
+  "t": "Naturezas de operação e CFOP",
+  "st": "bling",
+  "r": "Espelho das naturezas que já estão cadastradas no Bling, ligadas ao tipo de venda do sistema.",
+  "f": [
+   "O sistema lê do Bling a lista de naturezas de operação.",
+   "Cada tipo de venda do sistema é ligado à natureza certa.",
+   "O CFOP esperado de cada natureza fica registrado.",
+   "Na Emissão de NF, CFOP diferente do esperado bloqueia o envio."
+  ],
+  "m": [
+   "Natureza, CFOP e quando usar",
+   "Tipo de venda ligado a ela",
+   "Regras de tributação consultadas no Bling"
+  ],
+  "a": [
+   "Ligar tipo de venda a natureza",
+   "Registrar o CFOP esperado",
+   "Atualizar a lista a partir do Bling"
+  ],
+  "q": "Financeiro e Gustavo.",
+  "d": "API do Bling (lista de naturezas e consulta de tributação)."
  }
 };
 function finRenderTela(name){
@@ -6873,9 +7086,11 @@ function finRenderTela(name){
   +'<div class="ft-card"><div class="ft-h">Como funciona</div><ol class="ft-steps">'+li(t.f)+'</ol></div>'
   +'<div class="ft-grid"><div class="ft-card"><div class="ft-h">O que a tela mostra</div><ul class="ft-ul">'+li(t.m)+'</ul></div>'
   +'<div class="ft-card"><div class="ft-h">O que se faz nela</div><ul class="ft-ul">'+li(t.a)+'</ul></div></div>'
+  +(t.sub?'<div class="ft-card"><div class="ft-h">Sub-abas desta tela</div><div style="display:flex;gap:8px;flex-wrap:wrap;">'+t.sub.map(x=>'<span class="ctog">'+nfEsc(x)+'</span>').join('')+'</div></div>':'')
   +'<div class="ft-grid"><div class="ft-card"><div class="ft-h">Quem usa</div><div style="font-size:12px;line-height:1.5;">'+nfEsc(t.q)+'</div></div>'
   +'<div class="ft-card"><div class="ft-h">Do que depende</div><div style="font-size:12px;line-height:1.5;">'+nfEsc(t.d)+'</div></div></div>'
-  +'<div style="font-size:11px;color:var(--txt-mid);margin-top:4px;">Esta página mostra o desenho da tela. A parte funcional entra nas próximas etapas do Financeiro 3.0.</div>';
+  +(t.link?'<button class="bsm bsm-w" onclick="showPage(\''+t.link[0]+'\')">'+nfEsc(t.link[1])+'</button> ':'')
+  +'<div style="font-size:11px;color:var(--txt-mid);margin-top:8px;">Esta página mostra o desenho da tela. A parte funcional entra nas próximas etapas do Financeiro 3.0.</div>';
 }
 function aplicarMenusAdm(){
   initMenuAcordeao();
@@ -6891,10 +7106,7 @@ function aplicarMenusAdm(){
   if(sb) sb.style.display=(isAdmin||MENUS_ADM.some(m=>menuPermitido(m.key)))?'block':'none';
   const sbl=document.getElementById('sb-log');
   if(sbl) sbl.style.display=(isAdmin||menuPermitido('log-envios')||menuPermitido('docs-vendedor'))?'block':'none';
-  // Financeiro em 5 grupos (Visão geral · Receber · Pagar · Banco · Fiscal): cada título aparece só se a pessoa vê algum item dele
-  [['sb-fv',['fin-hoje','fin-dashboard','fin-receitas']],['sb-fr',['fin-t-pag-pedido','fin-cobranca']],['sb-fp',['fin-pagamentos','fin-despesas','fin-frete']],['sb-fb',['fin-lanc']],['sb-ff',['fin-nf']]].forEach(([id,ks])=>{
-    const el=document.getElementById(id); if(el) el.style.display=(isAdmin||ks.some(k=>menuPermitido(k)))?'block':'none';
-  });
+  finAplicarMenu();
   const fme=document.getElementById('fm-enter'); if(fme&&!FM_ON) fme.style.display=finModuloPodeVer()?'flex':'none';
   const sbp=document.getElementById('sb-plan');
   const planKeys=['plan-home','plano-b2c-consolidado','plano-geral-consolidado','plano-comercial','plano-comercial-consolidado','metas-vendedor'];
