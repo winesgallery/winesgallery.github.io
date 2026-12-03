@@ -12674,7 +12674,20 @@ async function renderFinHoje(){
   try{ await Promise.all([lcCarregar(),finCarregarAlcadaPag()]); }
   catch(e){ el.innerHTML='<div style="color:var(--red);font-size:12px;padding:14px;">Erro ao carregar: '+nfEsc(e.message)+'</div>'; return; }
   const ap=await finCarregarAprovDia(hoje);
-  const L=(lcCache||[]).filter(x=>x.status!=='cancelado'&&x.status!=='pago');
+  const L0=(lcCache||[]).filter(x=>x.status!=='cancelado'&&x.status!=='pago');
+  // parcela do pedido que já tem boleto emitido no C6: vale o boleto (dados reais), a parcela não entra de novo
+  const ocultos=new Set(), usados=new Set();
+  const bols=L0.filter(x=>x.tipo==='receita'&&x.origem==='c6_boleto');
+  L0.filter(x=>x.tipo==='receita'&&x.origem==='pedido').forEach(x=>{
+    const v=lcData10(x.data_vencimento), val=Number(x.valor)||0;
+    const b=bols.find(c=>{ if(usados.has(c.id)) return false;
+      if(lcMesmoNumero(x,c)) return true;
+      if(!(c.documento&&c.documento===x.documento)&&!lcNomeParecido(x.contraparte,c.contraparte)) return false;
+      const dd=Math.abs(lcDias(lcData10(c.data_vencimento)||v,v)); const pct=val?Math.abs(Number(c.valor)-val)/val:1;
+      return dd<=3&&pct<=0.02; });
+    if(b){ usados.add(b.id); ocultos.add(x.id); }
+  });
+  const L=L0.filter(x=>!ocultos.has(x.id));
   const d7=new Date(); d7.setDate(d7.getDate()+7); const lim7=chIso(d7);
   const d1=new Date(); d1.setDate(d1.getDate()+1); const lim1=chIso(d1);
   const soma=a=>a.reduce((t,x)=>t+lcValorEf(x),0);
