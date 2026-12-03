@@ -11203,6 +11203,18 @@ function salvar(){
   const isNew=!editId;const lista=S.pedidos();const existing=editId?lista.find(p=>p.id===editId):null;
   const cliData={razao,fantasia:document.getElementById('c-fantasia').value,cnpj:document.getElementById('c-cnpj').value,ie:document.getElementById('c-ie').value,cpf:document.getElementById('c-cpf').value,end:document.getElementById('c-end').value,cidade:document.getElementById('c-cidade').value,cep:document.getElementById('c-cep').value,tel:document.getElementById('c-tel').value,email:document.getElementById('c-email').value,vendedor:document.getElementById('c-vendedor').value,extras};
   if(polOk){ cliData.canal_comercial=pedCtx.canal||''; cliData.filial_id=pedCtx.filial||''; }
+  // trava de pedido duplicado: mesmo cliente + mesmo valor nas últimas 6 horas (pedido novo)
+  if(isNew){
+    const dg=v=>String(v||'').replace(/\D/g,''), tot=parseBRL(document.getElementById('t-geral').textContent), agoraMs=Date.now();
+    const dup=lista.find(q=>{ if(q.deletedAt||q.id===editId||q.status==='cancelado') return false;
+      const c=q.cliente||{}; const mesmo=(dg(cliData.cnpj)&&dg(c.cnpj)===dg(cliData.cnpj))||(dg(cliData.cpf)&&dg(c.cpf)===dg(cliData.cpf))||(String(c.razao||'').trim().toLowerCase()===razao.toLowerCase());
+      return mesmo&&Math.abs((Number(q.total)||0)-tot)<0.01&&(agoraMs-new Date(q.data||0).getTime())<6*3600000; });
+    if(dup){
+      const min=Math.round((agoraMs-new Date(dup.data).getTime())/60000), txt='Já existe o pedido '+dup.id+' deste cliente com o mesmo valor ('+fmtBRL(dup.total)+'), criado há '+(min<90?min+' min':Math.round(min/60)+' h')+'.';
+      if(CU.role!=='admin'){ showToast(txt+' Abra e edite esse pedido em vez de criar outro.'); return; }
+      if(!confirm(txt+'\n\nCriar mesmo assim?')) return;
+    }
+  }
   upsertCliente(cliData); // auto-salvar cliente
   const vendedorSel=document.getElementById('c-vendedor')?.value||CU.user;
   const vendedorObj=usersCache.find(u=>u.user===vendedorSel)||{user:CU.user,name:CU.name};
