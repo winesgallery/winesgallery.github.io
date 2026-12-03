@@ -7153,6 +7153,17 @@ const FIN_TELAS={
   "d": "API do Bling (lista de naturezas e consulta de tributação)."
  }
 };
+async function finTesteLerNF(){
+  const n=(document.getElementById('nf-teste-num')||{}).value||'', out=document.getElementById('nf-teste-res'); if(!out) return;
+  if(CU?.role!=='admin'){ out.textContent='Somente administrador.'; return; }
+  out.textContent='Lendo no Bling…';
+  try{
+    const r=await fetch(VERCEL_URL+'/api/bling-nf?modo=ler-nf&numero='+encodeURIComponent(n)), j=await r.json();
+    if(!r.ok){ out.innerHTML='<div style="color:var(--red);font-size:12px;">'+nfEsc(j.error||JSON.stringify(j).slice(0,300))+'</div>'; return; }
+    const ach=Object.keys(j.achados||{}).map(k=>'<span class="rpill" style="background:'+(j.achados[k]?'#d9f0e0;color:#1d6b3a':'#f6dada;color:#8a2b2b')+';">'+nfEsc(k)+': '+(j.achados[k]?'sim':'não')+'</span>').join(' ');
+    out.innerHTML='<div style="font-size:12px;margin-bottom:6px;">NF '+nfEsc(j.numero)+' (Bling '+nfEsc(j.id)+'): '+j.total+' campos devolvidos.</div><div style="margin-bottom:8px;">'+ach+'</div><pre style="max-height:380px;overflow:auto;background:#f6f1ea;border:1px solid var(--stripe);border-radius:8px;padding:10px;font-size:11px;white-space:pre-wrap;">'+nfEsc((j.campos||[]).join('\n'))+'</pre>';
+  }catch(e){ out.textContent='Erro: '+e.message; }
+}
 function finRenderTela(name){
   const t=FIN_TELAS[name], el=document.getElementById('ft-'+name); if(!t||!el) return;
   const li=a=>a.map(x=>'<li>'+nfEsc(x)+'</li>').join('');
@@ -7166,6 +7177,7 @@ function finRenderTela(name){
   +(t.sub?'<div class="ft-card"><div class="ft-h">Sub-abas desta tela</div><div style="display:flex;gap:8px;flex-wrap:wrap;">'+t.sub.map(x=>'<span class="ctog">'+nfEsc(x)+'</span>').join('')+'</div></div>':'')
   +'<div class="ft-grid"><div class="ft-card"><div class="ft-h">Quem usa</div><div style="font-size:12px;line-height:1.5;">'+nfEsc(t.q)+'</div></div>'
   +'<div class="ft-card"><div class="ft-h">Do que depende</div><div style="font-size:12px;line-height:1.5;">'+nfEsc(t.d)+'</div></div></div>'
+  +(name==='fin-t-cfg-integr'?'<div class="ft-card"><div class="ft-h">Teste de leitura de NF no Bling (somente leitura, administrador)</div><div style="font-size:12px;margin-bottom:8px;">Informe o número de uma NF já emitida. O sistema lê a nota no Bling e mostra todos os campos que a API devolve. Nada é gravado nem enviado.</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><input class="lf" id="nf-teste-num" placeholder="Número da NF, ex.: 000174" style="max-width:240px;margin:0;"><button class="bsm bsm-w" onclick="finTesteLerNF()">Ler NF</button></div><div id="nf-teste-res" style="margin-top:10px;"></div></div>':'')
   +(t.link?'<button class="bsm bsm-w" onclick="showPage(\''+t.link[0]+'\')">'+nfEsc(t.link[1])+'</button> ':'')
   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:8px;">Esta página mostra o desenho da tela. A parte funcional entra nas próximas etapas do Financeiro 3.0.</div>';
 }
