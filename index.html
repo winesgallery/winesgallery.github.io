@@ -4034,17 +4034,65 @@ function renderFinFrete(){
   const nA=todos.filter(p=>enviosCache[p.id].frete_status==='a_conciliar').length;
   const ta=document.getElementById('frt-tab-aconciliar'); if(ta) ta.textContent='A conciliar ('+nA+')';
   const lista=todos.filter(p=>frtFiltro==='todos'||(frtFiltro==='aconciliar'?enviosCache[p.id].frete_status==='a_conciliar':enviosCache[p.id].frete_status==='conciliado'));
-  if(!lista.length){ cont.innerHTML=fluxoDiagHtml()+'<div class="empty"><p>Nenhum frete nesta situação.</p></div>'; return; }
+  if(!lista.length){ cont.innerHTML=fluxoDiagHtml()+'<div id="frt-lala"></div><div class="empty"><p>Nenhum frete nesta situação.</p></div>'; frtLalaCard(); return; }
   const pode=podeFrete();
-  cont.innerHTML=fluxoDiagHtml()+'<div style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:8px;">Cliente / Pedido</th><th style="padding:8px;">Transportadora</th><th style="padding:8px;">Valor</th><th style="padding:8px;">Vencimento</th><th style="padding:8px;">Documentos</th><th style="padding:8px;">Situação</th><th style="padding:8px;"></th></tr></thead><tbody>'+
+  cont.innerHTML=fluxoDiagHtml()+'<div id="frt-lala"></div><div style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:8px;">Cliente / Pedido</th><th style="padding:8px;">Transportadora</th><th style="padding:8px;">Valor</th><th style="padding:8px;">Vencimento</th><th style="padding:8px;">Documentos</th><th style="padding:8px;">Situação</th><th style="padding:8px;"></th></tr></thead><tbody>'+
   lista.map(p=>{
     const e=enviosCache[p.id], c=nfUrl(e.cte_url), b=nfUrl(e.frete_boleto_url), conc=e.frete_status==='conciliado';
     const docs=(c?`<a class="bsm bsm-w" href="${c}" target="_blank" rel="noopener" style="text-decoration:none;">CT-e</a> `:'<span style="color:var(--red);font-size:10px;">sem CT-e </span>')+(b?`<a class="bsm bsm-w" href="${b}" target="_blank" rel="noopener" style="text-decoration:none;">Boleto</a>`:'<span style="color:var(--red);font-size:10px;">sem boleto</span>');
-    return `<tr style="border-top:1px solid var(--stripe);"><td style="padding:8px;"><strong>${nfEsc((p.cliente&&p.cliente.razao)||'—')}</strong><br><span style="font-size:10px;color:var(--txt-mid);">${nfEsc(p.id)}</span></td><td style="padding:8px;">${nfEsc(e.transportadora||'—')}</td><td style="padding:8px;">${e.frete_valor!=null?fmtBRL(e.frete_valor):'—'}</td><td style="padding:8px;">${cobFmtData(e.frete_vencimento)}</td><td style="padding:8px;">${docs}</td><td style="padding:8px;">${conc?'<span style="color:#1F5C2E;font-weight:bold;">conciliado</span><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(e.frete_conciliado_por||'')+'</span>':'<span style="color:#7A5200;font-weight:bold;">a conciliar</span>'}</td><td style="padding:8px;">${(!conc&&pode)?`<button class="bsm bsm-w" onclick="frtConciliar('${nfEsc(p.id)}')">✓ Conciliar</button>`:''}</td></tr>`;
+    return `<tr style="border-top:1px solid var(--stripe);"><td style="padding:8px;"><strong>${nfEsc((p.cliente&&p.cliente.razao)||'—')}</strong><br><span style="font-size:10px;color:var(--txt-mid);">${nfEsc(p.id)}</span></td><td style="padding:8px;">${nfEsc(e.transportadora||'—')}</td><td style="padding:8px;">${e.frete_valor!=null?fmtBRL(e.frete_valor):'—'}</td><td style="padding:8px;">${cobFmtData(e.frete_vencimento)}</td><td style="padding:8px;">${docs}</td><td style="padding:8px;">${conc?'<span style="color:#1F5C2E;font-weight:bold;">'+(e.frete_via==='saldo_lalamove'?'baixado do saldo Lalamove':'conciliado')+'</span><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(e.frete_conciliado_por||'')+'</span>':'<span style="color:#7A5200;font-weight:bold;">a conciliar</span>'}</td><td style="padding:8px;">${(!conc&&pode)?`<button class="bsm bsm-w" onclick="frtConciliar('${nfEsc(p.id)}')">${frtEhLala(e)?'✓ Baixar do saldo':'✓ Conciliar'}</button>`:''}</td></tr>`;
   }).join('')+'</tbody></table></div>';
+  frtLalaCard();
+}
+function frtEhLala(e){ const t=String((e&&e.transportadora)||''); return /^\s*lala/i.test(t)&&t.indexOf('+')<0; }
+// Lalamove: o depósito na conta Lalamove é adiantamento; cada envio baixa o saldo (não há conciliação frete a frete)
+async function frtSaldoLala(){
+  let rows=[]; try{ rows=(await dbCall('select','lancamentos',{select:'id,tipo,valor,valor_pago,status,contraparte,descricao,data_pagamento,excluido'}))||[]; }catch(e){}
+  const dep=rows.filter(x=>!x.excluido&&x.tipo==='despesa'&&x.status==='pago'&&/lalamove/i.test((x.contraparte||'')+' '+(x.descricao||''))&&String(x.id).indexOf('D:FR-')!==0);
+  const depTot=dep.reduce((t,x)=>t+(Number(x.valor_pago)||Number(x.valor)||0),0);
+  const E=Object.keys(enviosCache||{}).map(k=>enviosCache[k]).filter(frtEhLala);
+  const usados=E.filter(e=>e.frete_via==='saldo_lalamove'), usado=usados.reduce((t,e)=>t+(Number(e.frete_valor)||0),0);
+  const pend=E.filter(e=>e.frete_status==='a_conciliar'&&Number(e.frete_valor)>0), pendTot=pend.reduce((t,e)=>t+Number(e.frete_valor),0);
+  const semValor=E.filter(e=>e.frete_status==='a_conciliar'&&!(Number(e.frete_valor)>0)).length;
+  return {dep,depTot,usados,usado,pend,pendTot,semValor,saldo:depTot-usado};
+}
+async function frtLalaCard(){
+  const box=document.getElementById('frt-lala'); if(!box) return;
+  const r=await frtSaldoLala(); if(!document.getElementById('frt-lala')) return;
+  const cor=r.saldo<0?'#B03A2E':'#1F5C2E', pode=podeFrete();
+  box.innerHTML='<div style="background:#FBF6EC;border:1px solid #E5D9CA;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:12px;">'
+   +'<div style="font-weight:bold;color:#5E1A33;margin-bottom:4px;">🛵 Saldo Lalamove (adiantamento de frete)</div>'
+   +'<div style="display:flex;gap:18px;flex-wrap:wrap;">'
+   +'<div>Depositado (extrato)<br><b>'+fmtBRL(r.depTot)+'</b> <span style="color:var(--txt-mid);">· '+r.dep.length+' depósito(s)</span></div>'
+   +'<div>Fretes baixados<br><b>'+fmtBRL(r.usado)+'</b> <span style="color:var(--txt-mid);">· '+r.usados.length+' envio(s)</span></div>'
+   +'<div>Saldo<br><b style="color:'+cor+';">'+fmtBRL(r.saldo)+'</b></div>'
+   +'<div>A baixar<br><b>'+fmtBRL(r.pendTot)+'</b> <span style="color:var(--txt-mid);">· '+r.pend.length+' envio(s)</span></div></div>'
+   +(r.semValor?'<div style="color:#7A5200;margin-top:4px;">'+r.semValor+' envio(s) Lalamove sem valor de frete informado: peça à Logística para preencher.</div>':'')
+   +(r.saldo-r.pendTot<0?'<div style="color:#B03A2E;margin-top:4px;">Os fretes superam os depósitos importados do extrato: falta importar/classificar algum depósito para a Lalamove.</div>':'')
+   +(pode&&r.pend.length?'<div style="margin-top:6px;"><button class="bsm bsm-w" onclick="frtBaixarLalaTodos()">✓ Baixar os '+r.pend.length+' fretes do saldo</button></div>':'')
+   +'<div style="color:var(--txt-mid);margin-top:6px;">O depósito já é a despesa de frete no caixa. Por isso os fretes dos envios Lalamove são só baixados contra o saldo e não geram outra despesa (evita contar duas vezes).</div></div>';
+}
+async function frtBaixarLalaTodos(){ const ids=Object.keys(enviosCache).filter(k=>{ const e=enviosCache[k]; return frtEhLala(e)&&e.frete_status==='a_conciliar'&&Number(e.frete_valor)>0; }); await frtBaixarLala(ids,false); }
+async function frtBaixarLala(ids,confirma){
+  if(!ids.length) return;
+  const tot=ids.reduce((t,id)=>t+(Number((enviosCache[id]||{}).frete_valor)||0),0);
+  if(!(tot>0)){ showToast('O frete deste envio está sem valor. Peça à Logística para informar.'); return; }
+  if(!confirm('Baixar '+ids.length+' frete(s) Lalamove ('+fmtBRL(tot)+') do saldo depositado? Não gera nova despesa: o depósito já é o gasto.')) return;
+  const ts=new Date().toISOString(); let ok=0;
+  for(const pid of ids){
+    const e=enviosCache[pid]; if(!e||e.frete_status==='conciliado'||!(Number(e.frete_valor)>0)) continue;
+    try{
+      const upd={frete_status:'conciliado',frete_via:'saldo_lalamove',frete_conciliado_por:CU.user,frete_conciliado_em:ts,frete_despesa_id:null};
+      await dbCall('update','pedido_envios',{data:upd,filters:{pedido_id:pid}});
+      enviosCache[pid]=Object.assign({},e,upd); ok++;
+      try{ fluxoHist(pid,'frete','Frete Lalamove baixado do saldo ('+fmtBRL(e.frete_valor)+')'); }catch(x){}
+    }catch(err){ showToast('Erro em '+pid+': '+err.message); }
+  }
+  showToast(ok+' frete(s) baixado(s) do saldo Lalamove',ok>0); renderFinFrete();
 }
 async function frtConciliar(pid){
   const e=enviosCache[pid]; if(!e||e.frete_status==='conciliado') return;
+  if(frtEhLala(e)){ await frtBaixarLala([pid],true); return; }
   if(e.frete_valor==null||!e.frete_vencimento){ showToast('Faltam o valor e o vencimento do frete. Peça à Logística para completar o envio.'); return; }
   if(!confirm('Conciliar o frete de '+pid+' ('+fmtBRL(e.frete_valor)+')? O valor entra em Despesas como Frete.')) return;
   const did='FR-'+pid;
@@ -20711,6 +20759,51 @@ async function fxObrStatus(id,st){
   if(st==='cancelada'&&!confirm('Cancelar esta obrigação?')) return;
   try{ await dbCall('update','fin_obrigacoes',{data:{status:st,pago_em:st==='paga'?fxHoje():null},filters:{id}}); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
 }
+/* ---------- Apuração mensal de PIS/COFINS (Lucro Presumido, cumulativo) e estimativa trimestral de IRPJ/CSLL ---------- */
+const FX_PIS=0.0065, FX_COFINS=0.03;
+async function fxGuiaRegistrar(mes){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const v=(document.getElementById('gz-v-'+mes)||{}).value||'', d=(document.getElementById('gz-d-'+mes)||{}).value||'';
+  const val=fxN(String(v).replace(/\./g,'').replace(',','.'));
+  if(!val||!d){ showToast('Informe o valor da guia e o vencimento'); return; }
+  try{
+    await dbCall('insert','fin_obrigacoes',{data:{tipo:'imposto',nome:'PIS/COFINS',orgao:'Receita Federal',competencia:mes,vencimento:d,valor:val,status:'a_pagar',obs:'Guia do contador (lançada na apuração mensal)',criado_por:CU&&CU.user}});
+    try{ audit('criar','Guia PIS/COFINS '+mes+' · '+fmtBRL(val),'financeiro'); }catch(e){}
+    showToast('Guia registrada',true); fxRefresh();
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxApuracaoHtml(OB){
+  const q=async(t,o)=>{ try{ return (await dbCall('select',t,o))||[]; }catch(e){ return []; } };
+  const [fl,pd]=await Promise.all([q('pedido_fluxo',{select:'pedido_id,nf_numero,nf_data,nf_status,nf_impostos'}),q('pedidos',{select:'id,total,excluido'})]);
+  const tot={}; pd.forEach(p=>{ tot[p.id]=p; });
+  const M={}; let semPed=0, comXml=0;
+  fl.filter(f=>f.nf_status==='emitida'&&f.nf_data).forEach(f=>{
+    const p=tot[f.pedido_id]; let vnf=p&&!p.excluido?fxN(p.total):0;
+    try{ const o=typeof f.nf_impostos==='string'?JSON.parse(f.nf_impostos):f.nf_impostos; if(o&&+o.vnf>0){ vnf=+o.vnf; comXml++; } }catch(e){}
+    if(!p) semPed++;
+    const k=String(f.nf_data).slice(0,7); const m=M[k]=M[k]||{n:0,fat:0}; m.n++; m.fat+=vnf;
+  });
+  const meses=Object.keys(M).sort().reverse(); if(!meses.length) return fxCard('Apuração de PIS/COFINS pelas NFs emitidas','<div style="padding:8px;color:var(--txt-mid);">Nenhuma NF emitida ainda.</div>');
+  const pode=fxPode(), hoje=fxHoje();
+  const guias=mes=>OB.filter(o=>o.status!=='cancelada'&&/pis|cofins/i.test(o.nome||'')&&String(o.competencia||'').slice(0,7)===mes);
+  const linhas=meses.map(k=>{
+    const m=M[k], pis=m.fat*FX_PIS, cof=m.fat*FX_COFINS, dev=pis+cof, G=guias(k), gv=G.reduce((s,o)=>s+fxN(o.valor),0), dif=G.length?gv-dev:null;
+    let sit='<span style="color:#B9770E;">sem guia do contador</span>';
+    if(G.length){ sit=Math.abs(dif)<=1?'<b style="color:#1F5C2E;">confere</b>':'<b style="color:#B03A2E;">diverge '+(dif>0?'(guia maior)':'(guia menor)')+' '+fmtBRL(Math.abs(dif))+'</b>'; }
+    const [a,me]=k.split('-'); const nx=me==='12'?(+a+1)+'-01':a+'-'+String(+me+1).padStart(2,'0'); const vencSug=nx+'-25';
+    const acao=(pode&&!G.length)?'<div style="display:flex;gap:4px;"><input id="gz-v-'+k+'" class="lf" style="margin:0;width:90px;" placeholder="Valor da guia"><input id="gz-d-'+k+'" type="date" class="lf" style="margin:0;width:auto;" value="'+vencSug+'" title="Vencimento da guia"><button class="bsm bsm-w" onclick="fxGuiaRegistrar(\''+k+'\')">Registrar guia</button></div>':(G.length?G.map(o=>fmtBRL(fxN(o.valor))+' · venc. '+nfEsc(o.vencimento||'—')+' · '+(o.status==='paga'?'paga':'a pagar')).join('<br>'):'');
+    return '<tr>'+fxTd('<b>'+k.split('-').reverse().join('/')+'</b>')+fxTd(String(m.n),'right')+fxTd(fmtBRL(m.fat),'right')+fxTd(fmtBRL(pis),'right')+fxTd(fmtBRL(cof),'right')+fxTd('<b>'+fmtBRL(dev)+'</b>','right')+fxTd(G.length?fmtBRL(gv):'—','right')+fxTd(sit)+fxTd(acao)+'</tr>';
+  });
+  // IRPJ/CSLL trimestral por presunção (comércio: 8% e 12%) — só estimativa
+  const T={}; meses.forEach(k=>{ const [a,me]=k.split('-'); const t=a+'-T'+Math.ceil(+me/3); T[t]=(T[t]||0)+M[k].fat; });
+  const linhasT=Object.keys(T).sort().reverse().map(t=>{ const r=T[t], bI=r*0.08, ir=bI*0.15, ad=Math.max(0,bI-60000)*0.10, cs=r*0.12*0.09; return '<tr>'+fxTd('<b>'+t.split('-T')[1]+'º trimestre/'+t.split('-T')[0]+'</b>')+fxTd(fmtBRL(r),'right')+fxTd(fmtBRL(ir),'right')+fxTd(fmtBRL(ad),'right')+fxTd(fmtBRL(cs),'right')+fxTd('<b>'+fmtBRL(ir+ad+cs)+'</b>','right')+'</tr>'; });
+  return fxCard('Apuração de PIS/COFINS pelas NFs emitidas (Lucro Presumido, cumulativo)',
+    fxTab([['Mês da NF'],['NFs','right'],['Faturamento','right'],['PIS 0,65%','right'],['COFINS 3%','right'],['Devido (PIS+COFINS)','right'],['Guia do contador','right'],['Situação'],['Guia']],linhas,1100)
+    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Faturamento = valor das NFs emitidas no mês (pelo valor da NF quando o XML já foi lido; senão, pelo total do pedido). O crédito de ICMS cobre o ICMS, por isso só PIS/COFINS aparecem. Quando o contador mandar a guia pelo portal, registre aqui o valor e o vencimento: o sistema compara e avisa se divergir.'+(semPed?' '+semPed+' NF(s) sem pedido encontrado entraram com valor zero.':'')+'</div>')
+   +fxCard('Estimativa trimestral de IRPJ e CSLL (presunção de comércio)',
+    fxTab([['Trimestre'],['Faturamento','right'],['IRPJ 15% s/ 8%','right'],['Adicional 10% (acima de R$ 60 mil)','right'],['CSLL 9% s/ 12%','right'],['Total estimado','right']],linhasT,820)
+    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Só estimativa para você se planejar: o valor oficial é o do contador (que considera outras receitas, retenções e compensações).</div>');
+}
 FINX['fin-t-imp']=async el=>{
   const pode=fxPode(), hoje=fxHoje(), mes=hoje.slice(0,7), OB=(FX.obrig||[]).filter(o=>o.status!=='cancelada'), v=x=>fxN(lcValorEf(x));
   const em30=new Date(); em30.setDate(em30.getDate()+30); const lim=em30.toISOString().slice(0,10);
@@ -20721,8 +20814,10 @@ FINX['fin-t-imp']=async el=>{
   const linhasP=Object.keys(por).sort((a,b)=>por[b].t-por[a].t).map(k=>'<tr>'+fxTd(nfEsc(k))+fxTd(String(por[k].n),'right')+fxTd(fmtBRL(por[k].t),'right')+fxTd(nfEsc(por[k].u))+'</tr>');
   const linhasO=OB.slice().sort((a,b)=>(a.status==='paga')-(b.status==='paga')||String(a.vencimento).localeCompare(String(b.vencimento))).map(o=>{ const atras=o.status==='a_pagar'&&o.vencimento&&o.vencimento<hoje; return '<tr>'+fxTd(nfEsc(o.vencimento||'—'),null,atras?'color:#B03A2E;font-weight:bold;':'')+fxTd(({imposto:'Imposto',parcelamento:'Parcelamento',outra:'Outra'})[o.tipo]||nfEsc(o.tipo||''))+fxTd('<b>'+nfEsc(o.nome)+'</b>'+(o.parcela?' <span style="color:var(--txt-mid);">('+nfEsc(o.parcela)+')</span>':''))+fxTd(nfEsc(o.orgao||'—'))+fxTd(nfEsc(o.competencia||'—'))+fxTd(o.valor!=null?fmtBRL(fxN(o.valor)):'—','right')+fxTd(o.status==='paga'?'Paga em '+nfEsc(o.pago_em||''):(atras?'<span style="color:#B03A2E;font-weight:bold;">Vencida</span>':'A pagar'))+fxTd(pode?(o.status==='a_pagar'?'<button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'paga\')">Marcar paga</button> <button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'cancelada\')">Cancelar</button>':'<button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'a_pagar\')">Reabrir</button>'):'')+'</tr>'; });
   const form=pode?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><select id="ob-tipo" class="lf" style="margin:0;width:auto;"><option value="imposto">Imposto</option><option value="parcelamento">Parcelamento</option><option value="outra">Outra obrigação</option></select><input id="ob-nome" class="lf" style="margin:0;width:170px;" placeholder="Nome (ex.: DAS, DARF)"><input id="ob-org" class="lf" style="margin:0;width:140px;" placeholder="Órgão"><input id="ob-comp" type="month" class="lf" style="margin:0;width:auto;" title="Competência"><input id="ob-venc" type="date" class="lf" style="margin:0;width:auto;" title="Vencimento"><input id="ob-valor" class="lf" style="margin:0;width:100px;" placeholder="Valor"><input id="ob-parc" class="lf" style="margin:0;width:80px;" placeholder="Parcela"><input id="ob-obs" class="lf" style="margin:0;width:170px;" placeholder="Observação"><button class="btn-grn" style="padding:6px 12px;" onclick="fxObrNova()">Adicionar</button></div>':'';
+  const APUR=await fxApuracaoHtml(OB);
   el.innerHTML=fxTit('Impostos e obrigações','Calendário do que vence e histórico do que já foi pago nos impostos e parcelamentos.')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Vencidas',fmtBRL(venc.reduce((s,o)=>s+fxN(o.valor),0))+' · '+venc.length,venc.length?'#B03A2E':'#1F5C2E')+fxKpi('A pagar em 30 dias',fmtBRL(prox.reduce((s,o)=>s+fxN(o.valor),0))+' · '+prox.length)+fxKpi('Pago no mês',fmtBRL(pagoMes))+fxKpi('Pago no extrato (histórico)',fmtBRL(pago12))+'</div>'
+   +APUR
    +fxCard('Calendário de obrigações',fxTab([['Vencimento'],['Tipo'],['Obrigação'],['Órgão'],['Competência'],['Valor','right'],['Situação'],['']],linhasO,980)+form)
    +fxCard('Já pago, por órgão (do extrato)',fxTab([['Favorecido'],['Pagamentos','right'],['Total','right'],['Último']],linhasP,560))
    +'<div style="font-size:11px;color:var(--txt-mid);">O calendário começa vazio: eu não inventei vencimentos. Cadastre as obrigações do contador (DAS, DARF, ICMS, parcelamentos) e marque como pagas. O histórico ao lado vem dos pagamentos já classificados como imposto no extrato.</div>';
