@@ -3520,6 +3520,22 @@ async function nfDesfazerManual(pid){
 
 
 // ── Painel NF/boletos dentro do pedido + leitura automática de NF ──
+const PIX_CNPJ='55675570000173', PIX_CNPJ_FMT='55.675.570/0001-73';
+async function pagInformarLink(pid){
+  const f=fluxoCache[pid]||{}; const u=prompt('Cole o link de pagamento (cartão) deste pedido:',f.link_pagamento_url||''); if(u===null) return;
+  const v=u.trim(); if(v&&!/^https:\/\//i.test(v)){ showToast('O link precisa começar com https://'); return; }
+  try{ await dbCall('update','pedido_fluxo',{data:{link_pagamento_url:v||null},filters:{pedido_id:pid}}); fluxoHist(pid,'pagamento',v?'Link de pagamento (cartão) disponibilizado':'Link de pagamento removido'); await carregarFluxo(); fxRefresh(); showToast('Link salvo',true); }catch(e){ showToast('Erro: '+e.message); }
+}
+function pagCopiar(t,msg){ try{ navigator.clipboard.writeText(t).then(()=>showToast(msg,true)).catch(()=>showToast('Não foi possível copiar')); }catch(e){ showToast('Não foi possível copiar'); } }
+async function pagSolicitarLink(pid){
+  try{
+    await dbCall('update','pedido_fluxo',{data:{link_pagamento_solicitado_em:new Date().toISOString(),link_pagamento_solicitado_por:(CU&&CU.user)||null},filters:{pedido_id:pid}});
+    if(fluxoCache[pid]){ fluxoCache[pid].link_pagamento_solicitado_em=new Date().toISOString(); }
+    fluxoHist(pid,'pagamento','Link de pagamento (cartão) solicitado pelo vendedor');
+    showToast('Link solicitado ao Financeiro',true);
+    const p=fluxoItem(pid); if(p) renderFluxoPanel(p);
+  }catch(e){ showToast('Erro ao solicitar: '+e.message); }
+}
 function renderFluxoPanel(p){
   const el=document.getElementById('fluxo-panel'); if(!el) return;
   if(!p||!p.blingId||!fluxoDisponivel){ el.innerHTML=''; return; }
@@ -3539,6 +3555,15 @@ function renderFluxoPanel(p){
     const ok=f.pagamento_status==='confirmado', cu=nfUrl(f.pagamento_comprovante_url||f.comprovante_url);
     h+=nfEsc(forma)+' · '+(ok?'<span style="color:#1F5C2E;font-weight:bold;">confirmado</span>':'<span style="color:#7A5200;font-weight:bold;">aguardando confirmação do Financeiro</span>');
     if(cu&&!logSemBoleto()) h+='<div>'+lk(cu,'⬇ Comprovante')+'</div>';
+    if(!ok){
+      const fm=(f.pagamento_forma||(p.faturamento&&p.faturamento.forma)||'');
+      if(fm==='cartao'){
+        const lu=nfUrl(f.link_pagamento_url);
+        h+='<div style="margin-top:6px;">'+(lu?lk(lu,'🔗 Link de pagamento (cartão)')+`<button class="btn-ol" style="font-size:11px;padding:3px 10px;" onclick="pagCopiar('${lu.replace(/'/g,'')}','Link copiado')">Copiar link</button>`:(f.link_pagamento_solicitado_em?'<span style="color:#7A5200;">Link de pagamento solicitado — o Financeiro vai disponibilizar aqui.</span>':`<button class="btn-wine" style="font-size:11px;padding:4px 12px;" onclick="pagSolicitarLink('${p.id}')">🔗 Gerar link de pagamento (cartão)</button>`))+'</div>';
+      } else {
+        h+=`<div style="margin-top:6px;padding:6px 8px;background:#fff;border:1px dashed #C9B79C;border-radius:6px;">Pague por <b>Pix</b> — chave (CNPJ): <b>${PIX_CNPJ_FMT}</b> · MG Importadora <button class="btn-ol" style="font-size:11px;padding:3px 10px;margin-left:6px;" onclick="pagCopiar('${PIX_CNPJ}','Chave Pix copiada')">📋 Copiar chave</button></div>`;
+      }
+    }
   } else {
     h+='Boleto</div>';
     const ps=cobParcelas(p);
@@ -20414,7 +20439,7 @@ FINX['fin-t-rc-pag']=async el=>{
   try{ await carregarFluxo(); }catch(e){}
   const pode=podeNF(), L=fxRcbFiltro(fxRcbBase().filter(p=>!p.isAmostra&&cobAvista(p)&&(fluxoCache[p.id]||{}).pagamento_status!=='confirmado')).sort((a,b)=>(fxRcbDias(b)||0)-(fxRcbDias(a)||0));
   const tot=L.reduce((s,p)=>s+fxN(p.total),0), semNF=L.filter(p=>(fluxoCache[p.id]||{}).nf_status!=='emitida').length;
-  const rows=L.map(p=>{ const f=fluxoCache[p.id], d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p))+fxTd(fmtBRL(p.total||0),'right')+fxTd(nfEsc(FXRC_FORMA[f.pagamento_forma||(p.faturamento&&p.faturamento.forma)]||'—'))+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBaixa(\''+nfEsc(p.id)+'\',0)">Lançar comprovante</button>':'—')+'</tr>'; });
+  const rows=L.map(p=>{ const f=fluxoCache[p.id], d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p))+fxTd(fmtBRL(p.total||0),'right')+fxTd(nfEsc(FXRC_FORMA[f.pagamento_forma||(p.faturamento&&p.faturamento.forma)]||'—'))+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBaixa(\''+nfEsc(p.id)+'\',0)">Lançar comprovante</button>'+((f.pagamento_forma||(p.faturamento&&p.faturamento.forma))==='cartao'?' <button class="btn-ol" style="padding:6px 10px;" onclick="pagInformarLink(\''+nfEsc(p.id)+'\')">'+(f.link_pagamento_url?'Link ✓':(f.link_pagamento_solicitado_em?'🔔 Informar link':'Informar link'))+'</button>':''):'—')+'</tr>'; });
   el.innerHTML=fxTit('Aguardando comprovante de pagamento','Pedidos pagos à vista (Pix, transferência ou cartão) que ainda esperam o comprovante. Ao lançar o comprovante, o pagamento fica confirmado e o pedido segue para a Logística (se a NF já estiver emitida).',fxRcbBusca())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Pedidos aguardando',String(L.length),L.length?'#B9770E':'#1F5C2E')+fxKpi('Valor aguardando',fmtBRL(tot))+fxKpi('Ainda sem NF',String(semNF))+'</div>'
    +fxCard('Pedidos à vista sem comprovante',fxTab([['Cliente / pedido'],['Valor','right'],['Forma'],['Nota fiscal'],['Esperando'],['Ação']],rows,860))
