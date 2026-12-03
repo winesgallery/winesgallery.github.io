@@ -51,6 +51,43 @@ export default async function handler(req, res) {
     }
   }
 
+  // Comparação SOMENTE LEITURA (administrador): lê no Bling as NFs de venda já emitidas e extrai natureza, finalidade, CFOP e tributação por item,
+  // para conferir se o padrão fiscal é o mesmo entre pedidos do mesmo canal. Não grava nada no Bling nem no banco.
+  if (req.method === 'GET' && req.query && req.query.modo === 'comparar-nfs') {
+    const ses = readSession(req);
+    if (!ses || ses.r !== 'admin') return res.status(403).json({ error: 'Somente administrador' });
+    try {
+      const sbh = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
+      const fl = await (await fetch(`${SB}/rest/v1/pedido_fluxo?nf_status=eq.emitida&nf_origem=eq.bling&nf_bling_id=not.is.null&select=pedido_id,nf_numero,nf_bling_id,nf_data&order=nf_data.desc&limit=15`, { headers: sbh })).json();
+      const ids = (Array.isArray(fl) ? fl : []).map(x => `"${String(x.pedido_id).replace(/"/g, '')}"`).join(',');
+      const peds = ids ? await (await fetch(`${SB}/rest/v1/pedidos?id=in.(${encodeURIComponent(ids)})&select=id,tipo,fat_forma,total`, { headers: sbh })).json() : [];
+      const pm = {}; (Array.isArray(peds) ? peds : []).forEach(x => { pm[x.id] = x; });
+      const token = await getValidAccessToken(SB, KEY, CID, CSEC);
+      if (!token) return res.status(401).json({ error: 'Bling não conectado' });
+      const bh = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const pick = (o, re) => { const r = []; const w = (v, path) => { if (r.length > 40) return; if (Array.isArray(v)) v.slice(0, 6).forEach((x, i) => w(x, `${path}[${i}]`)); else if (v && typeof v === 'object') Object.keys(v).forEach(k => w(v[k], path ? `${path}.${k}` : k)); else if (re.test(path) && v !== null && v !== '' && v !== 0) r.push(`${path}=${String(v).slice(0, 50)}`); }; w(o, ''); return r; };
+      const nfs = [];
+      for (const f of (Array.isArray(fl) ? fl : [])) {
+        const dr = await fetch(`https://api.bling.com.br/Api/v3/nfe/${encodeURIComponent(f.nf_bling_id)}`, { headers: bh });
+        const dj = await dr.json().catch(() => ({}));
+        const d = dj.data || {};
+        const ped = pm[f.pedido_id] || {};
+        const itens = Array.isArray(d.itens) ? d.itens : [];
+        nfs.push({
+          numero: f.nf_numero, pedido: f.pedido_id, canal: ped.tipo || null, forma: ped.fat_forma || null,
+          ok: dr.ok, erro: dr.ok ? null : ('Bling ' + dr.status),
+          tipo: d.tipo, finalidade: d.finalidade, situacao: d.situacao,
+          natureza: (d.naturezaOperacao && (d.naturezaOperacao.descricao || d.naturezaOperacao.id)) || null,
+          cfops: [...new Set(itens.map(i => i.cfop).filter(Boolean))],
+          fiscal: pick(d, /(cfop|icms|pis|cofins|ipi|cst|csosn|origem|natureza|finalidade|presenca|consumidor|regime)/i).slice(0, 40),
+        });
+        await wait(400);
+      }
+      return res.status(200).json({ total: nfs.length, nfs });
+    } catch (e) { return res.status(500).json({ error: e.message }); }
+  }
+
   const sb = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const out = { verificados: 0, emitidas: [], semNota: 0, xmlCompletados: [], erros: [] };
