@@ -403,6 +403,9 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
       <div class="ni" id="nav-tabelas-politicas" onclick="showPage('tabelas-politicas')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>Tabelas e Políticas
       </div>
+      <div class="ni" id="nav-fichas" onclick="showPage('fichas')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13h6M9 17h6"/></svg>Fichas técnicas
+      </div>
       <div class="sb-sec" data-key="clientes">Clientes</div>
       <div class="ni" id="nav-clientes" onclick="showPage('clientes')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Meus Clientes
@@ -1614,7 +1617,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 
     <div class="page" id="page-log-envios">
       <div style="margin-bottom:12px;"><div class="ptitle">Envios</div>
-      <div class="psub">Pedidos liberados: NF emitida e (boletos anexados ou pagamento Pix/cartão confirmado). Para marcar como Enviado é preciso informar o rastreio; nesse momento o frete segue para o Financeiro conciliar.</div></div>
+      <div class="psub">Pedidos liberados: NF emitida e (boletos anexados ou pagamento Pix/cartão confirmado). O link de rastreio é opcional; ao marcar como Enviado o frete segue para o Financeiro conciliar.</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <button class="ctog" id="log-tab-programar" onclick="logSetTab('programar')">A programar</button>
         <button class="ctog" id="log-tab-programado" onclick="logSetTab('programado')">Programado</button>
@@ -1630,7 +1633,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 
     <div class="page" id="page-fin-frete">
       <div style="margin-bottom:12px;"><div class="ptitle">Frete a conciliar</div>
-      <div class="psub">Envios com rastreio informado. Confira o CT-e e o boleto do frete e concilie: o valor entra em Despesas (categoria Frete).</div></div>
+      <div class="psub">Envios já enviados (com ou sem rastreio). Confira o CT-e e o boleto do frete e concilie: o valor entra em Despesas (categoria Frete).</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <button class="ctog" id="frt-tab-aconciliar" onclick="frtSetTab('aconciliar')">A conciliar</button>
         <button class="ctog" id="frt-tab-conciliado" onclick="frtSetTab('conciliado')">Conciliados</button>
@@ -2852,6 +2855,13 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
       <div id="tp-content" style="margin-top:12px;"></div>
     </div>
 
+    <div class="page" id="page-fichas">
+      <div class="ptitle">Fichas técnicas</div>
+      <div class="psub">Busque o rótulo e baixe a ficha técnica em PDF. O administrador carrega os arquivos em Catálogo de Produtos (✏️ no rótulo).</div>
+      <div style="margin:12px 0;"><input class="mfi" id="fic-busca" type="text" placeholder="Buscar por rótulo ou marca…" oninput="renderFichas()" style="max-width:360px;"> <label style="font-size:12px;margin-left:10px;"><input type="checkbox" id="fic-so" onchange="renderFichas()" checked> só com ficha</label></div>
+      <div id="fic-lista"></div>
+    </div>
+
     <!-- CAMPANHAS COMERCIAIS -->
     <div class="page" id="page-campanhas">
       <div class="ptitle">Campanhas Comerciais <span class="rpill rp-a">ADM</span></div>
@@ -3118,7 +3128,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 <label class="mlbl">Transportadora / operador</label><input class="mfi" id="env-transp" type="text">
 <label class="mlbl">Data programada</label><input class="mfi" id="env-prog" type="date">
 <label class="mlbl">Data de envio</label><input class="mfi" id="env-data" type="date">
-<label class="mlbl">Link de rastreio (obrigatório para Enviado em diante)</label><input class="mfi" id="env-rastreio" type="text" placeholder="https://…">
+<label class="mlbl">Link de rastreio (opcional)</label><input class="mfi" id="env-rastreio" type="text" placeholder="https://…">
 <label class="mlbl">Código de rastreio (opcional)</label><input class="mfi" id="env-codigo" type="text">
 <label class="mlbl">CT-e (PDF ou XML) — até 3 MB</label><input class="mfi" id="env-cte" type="file" accept="application/pdf,.xml,text/xml">
 <label class="mlbl">Valor do frete (R$)</label><input class="mfi" id="env-fvalor" type="number" step="0.01">
@@ -3251,7 +3261,7 @@ let WG_TOKEN = null;
     // Sessão de 12h vencida: avisa em vez de falhar em silêncio (pedido ficaria só neste computador)
     try{
       if(typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 && WG_TOKEN){
-        p.then(function(r){ if(r && r.status===401 && !window._wgAvisou401){ window._wgAvisou401=true; try{ showToast('⚠️ Sua sessão expirou. Clique em Sair e entre de novo para salvar no servidor. O que você fez fica guardado neste computador.'); }catch(e){} } }).catch(function(){});
+        p.then(function(r){ if(r && r.status===401 && !window._wgAvisou401){ window._wgAvisou401=true; setTimeout(function(){ window._wgAvisou401=false; },15000); try{ showToast('⚠️ Sua sessão expirou. Clique em Sair e entre de novo para salvar no servidor. O que você fez fica guardado neste computador.'); }catch(e){} } }).catch(function(){});
       }
     }catch(e){}
     return p;
@@ -3802,7 +3812,6 @@ async function logSalvarEnvio(){
   const pid=document.getElementById('env-ped').value, msg=document.getElementById('env-msg'), btn=document.getElementById('env-save');
   const old=enviosCache[pid]||{}; const val=id=>document.getElementById(id).value.trim();
   const st=val('env-status'), rast=val('env-rastreio');
-  if(envComRastreio(st)&&!rast){ msg.style.color='var(--red)'; msg.textContent='Informe o link de rastreio para marcar como Enviado, Em trânsito ou Entregue.'; return; }
   if(rast&&!/^https?:\/\//i.test(rast)){ msg.style.color='var(--red)'; msg.textContent='O link de rastreio deve começar com http:// ou https://'; return; }
   { const rc=logRetColetar(envComRastreio(st)); if(rc.erro){ msg.style.color='var(--red)'; msg.textContent=rc.erro; return; } }
   btn.disabled=true; msg.style.color='var(--txt-mid)'; msg.textContent='Salvando…';
@@ -6451,7 +6460,7 @@ async function renderCatalogo(){
     ${catCelulasPreco(p)}
     <td style="padding:7px 6px;text-align:center;">${p.ativo!==false?'<span style="color:var(--green);font-size:11px;">✅</span>':'<span style="color:var(--txt-mid);font-size:11px;">⛔</span>'}</td>
     <td style="padding:7px 6px;display:flex;gap:4px;">
-      ${ficMap[p.nome]?'<a class="bsm bsm-w" title="Ficha técnica" href="'+nfUrl(ficMap[p.nome].arquivo_url)+'" target="_blank" rel="noopener" style="text-decoration:none;">📄 Ficha</a>':''}
+      ${ficMap[p.nome]?'<button class="bsm bsm-w" title="Baixar ficha técnica (PDF)" onclick="logBaixar(\''+nfUrl(ficMap[p.nome].arquivo_url)+'\',\''+nfEsc(ficMap[p.nome].arquivo_nome||'ficha.pdf').replace(/\'/g,'')+'\')">⬇ Ficha PDF</button>':''}
       ${CU.role==='admin'?`<button class="bsm bsm-w" onclick="openEditarProduto(${JSON.stringify(p).replace(/"/g,'&quot;')})">✏️</button>
       <button class="bsm ${p.ativo!==false?'bsm-d':'bsm-w'}" onclick="toggleAtivoProduto('${p.nome.replace(/'/g,"\'")}',${p.ativo!==false})">${p.ativo!==false?'🚫':'✅'}</button>`:''}
     </td>
@@ -8430,6 +8439,7 @@ function showPage(name){
   if(name==='politica') renderPolitica();
   if(name==='campanhas') renderCampanhas();
   if(name==='catalogo') renderCatalogo();
+  if(name==='fichas') renderFichas(true);
   if(name==='rh-home')  initRH();
   if(name==='new'){
     // Garantir que o select de vendedor sempre tenha opções ao abrir o formulário
@@ -9030,6 +9040,23 @@ function ficModalProduto(nome){
   const box=document.getElementById('mp-ficha-atual'), f=ficMap[nome];
   document.getElementById('mp-ficha').value='';
   box.innerHTML=f?('Atual: <a href="'+nfUrl(f.arquivo_url)+'" target="_blank" rel="noopener"><b>'+nfEsc(f.arquivo_nome||'ficha')+'</b></a> <label style="margin-left:8px;font-size:11px;cursor:pointer;"><input type="checkbox" id="mp-ficha-rm"> remover</label>'):'<span style="color:var(--txt-mid);">Nenhuma ficha carregada.</span>';
+}
+// Tela de consulta para todos (vendedor inclusive): lista rótulos e baixa a ficha técnica em PDF
+async function renderFichas(recarregar){
+  const box=document.getElementById('fic-lista'); if(!box) return;
+  if(recarregar||!Object.keys(ficMap).length){ box.innerHTML='<div class="empty"><p>Carregando…</p></div>'; await ficCarregar(); }
+  let cat=[]; try{ cat=await carregarCatalogoAtivo(); }catch(e){}
+  const nomes=new Set(cat.map(p=>p.nome)); const marcas={}; cat.forEach(p=>{ marcas[p.nome]=p.marca||''; });
+  Object.keys(ficMap).forEach(n=>{ if(!nomes.has(n)){ cat.push({nome:n,marca:''}); } });
+  const q=((document.getElementById('fic-busca')||{}).value||'').toLowerCase().trim();
+  const so=(document.getElementById('fic-so')||{}).checked;
+  let L=cat.filter(p=>(!so||ficMap[p.nome])&&(!q||(p.nome+' '+(p.marca||'')).toLowerCase().includes(q)));
+  if(!L.length){ box.innerHTML='<div class="empty"><p>'+(so&&!Object.keys(ficMap).length?'Nenhuma ficha técnica carregada ainda.':'Nenhum rótulo encontrado.')+'</p></div>'; return; }
+  box.innerHTML='<div style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:8px;">Rótulo</th><th style="padding:8px;">Marca</th><th style="padding:8px;"></th></tr></thead><tbody>'+
+    L.map(p=>{ const f=ficMap[p.nome]; const u=f&&nfUrl(f.arquivo_url);
+      const nome=(f&&f.arquivo_nome)||('Ficha_'+p.nome+'.pdf');
+      return '<tr style="border-top:1px solid var(--stripe);"><td style="padding:8px;"><strong>'+nfEsc(p.nome)+'</strong></td><td style="padding:8px;color:var(--txt-mid);">'+nfEsc(p.marca||'')+'</td><td style="padding:8px;text-align:right;">'+
+      (u?'<button class="bsm bsm-w" onclick="logBaixar(\''+u+'\',\''+nfEsc(nome).replace(/\'/g,"")+'\')">⬇ Baixar PDF</button>':'<span style="color:var(--txt-mid);font-size:11px;">sem ficha</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>';
 }
 async function ficSalvarProduto(nome){
   const file=document.getElementById('mp-ficha').files[0], rm=document.getElementById('mp-ficha-rm');
@@ -19268,7 +19295,10 @@ async function crmSalvarRegistro(){
       setTimeout(function(){var a=document.getElementById('mc-razao');if(a)a.value=cliNome;var t=document.getElementById('mc-tel');if(t)t.value=ctx.pipRow.telefone||'';},50);
     }
   }catch(e){
-    showToast('Erro: '+e.message+' — se citar coluna ou tabela inexistente, rode setup_crm_etapas2a4.sql no Supabase');
+    var m=String(e&&e.message||e);
+    if(/n[ãa]o autenticado|401|sess[ãa]o|expir/i.test(m)) showToast('⚠️ Sua sessão expirou (dura 12h). Clique em Sair, entre de novo e registre o contato outra vez — nada foi gravado.');
+    else if(/column|coluna|relation|tabela|does not exist/i.test(m)) showToast('Erro: '+m+' — rode setup_crm_etapas2a4.sql no Supabase');
+    else showToast('Erro ao registrar o contato: '+m);
   }
 }
 
