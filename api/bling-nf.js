@@ -1,4 +1,4 @@
-import { applyCors, requireAuth } from './_auth.js';
+import { applyCors, requireAuth, readSession } from './_auth.js';
 // api/bling-nf.js
 // Busca no Bling as notas fiscais dos pedidos que ainda estão "aguardando NF" e grava em pedido_fluxo.
 // POST (ou GET, para uso em cron) sem corpo: verifica até 12 pedidos pendentes, os verificados há mais tempo primeiro.
@@ -15,9 +15,95 @@ export default async function handler(req, res) {
   const CSEC = process.env.BLING_CLIENT_SECRET;
   if (!SB || !KEY || !CID || !CSEC) return res.status(500).json({ error: 'Variáveis de ambiente não configuradas' });
 
+  // Diagnóstico SOMENTE LEITURA (administrador): lê uma NF pelo número e lista os campos que o Bling devolve.
+  // Faz apenas GET no Bling; não grava nada no Bling nem no banco. Uso: /api/bling-nf?modo=ler-nf&numero=000174
+  if (req.query && req.query.modo === 'ler-nf') {
+    const ses = readSession(req);
+    if (!ses || ses.r !== 'admin') return res.status(403).json({ error: 'Somente administrador' });
+    try {
+      const numero = String(req.query.numero || '').replace(/\D/g, '');
+      if (!numero) return res.status(400).json({ error: 'Informe o número da NF' });
+      const token = await getValidAccessToken(SB, KEY, CID, CSEC);
+      if (!token) return res.status(401).json({ error: 'Bling não conectado' });
+      const bh = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+      const lr = await fetch(`https://api.bling.com.br/Api/v3/nfe?tipo=1&numero=${encodeURIComponent(String(Number(numero)))}&limite=5`, { headers: bh });
+      const lj = await lr.json();
+      if (!lr.ok) return res.status(lr.status).json({ etapa: 'lista', erro: lj });
+      const achada = (lj.data || []).find(x => String(x.numero).replace(/\D/g, '').replace(/^0+/, '') === String(Number(numero))) || (lj.data || [])[0];
+      if (!achada) return res.status(404).json({ error: 'NF não encontrada no Bling', lista: lj });
+      const dr = await fetch(`https://api.bling.com.br/Api/v3/nfe/${achada.id}`, { headers: bh });
+      const dj = await dr.json();
+      if (!dr.ok) return res.status(dr.status).json({ etapa: 'detalhe', erro: dj });
+      const campos = [];
+      const walk = (v, path) => {
+        if (campos.length > 900) return;
+        if (Array.isArray(v)) { if (!v.length) campos.push(path + ' = []'); v.slice(0, 3).forEach((x, i) => walk(x, `${path}[${i}]`)); }
+        else if (v && typeof v === 'object') { Object.keys(v).forEach(k => walk(v[k], path ? `${path}.${k}` : k)); }
+        else campos.push(`${path} = ${String(v).slice(0, 60)}`);
+      };
+      walk(dj.data || dj, '');
+      const txt = campos.join('\n').toLowerCase();
+      const achados = {};
+      ['ipi', 'pis', 'cofins', 'ibs', 'cbs', 'icms', 'cfop', 'retenc', 'partilha', 'importac', 'funrural', 'cest', 'classificacaofiscal', 'indicadorpresenca', 'regime', 'consumidorfinal', 'serie'].forEach(k => { achados[k] = txt.includes(k); });
+      return res.status(200).json({ id: achada.id, numero: achada.numero, achados, total: campos.length, campos });
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+  }
+
   const sb = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const out = { verificados: 0, emitidas: [], semNota: 0, xmlCompletados: [], erros: [] };
+
+  // Naturezas de operação do Bling (somente leitura)
+  if (req.method === 'GET' && req.query && req.query.modo === 'naturezas') {
+    try {
+      const token = await getValidAccessToken(SB, KEY, CID, CSEC);
+      if (!token) return res.status(401).json({ error: 'Bling não conectado' });
+      const nr = await fetch('https://api.bling.com.br/Api/v3/naturezas-operacoes?limite=100', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+      const nj = await nr.json();
+      if (!nr.ok) return res.status(nr.status).json({ error: 'Bling ' + nr.status });
+      return res.status(200).json({ naturezas: (nj.data || []).map(n => ({ id: n.id, descricao: n.descricao, situacao: n.situacao, padrao: !!n.padrao })) });
+    } catch (e) { return res.status(500).json({ error: e.message }); }
+  }
+  // Emissão de NF a partir do pedido. simular=true (padrão) só confere; gerar de verdade exige administrador e a liberação em financeiro_config.
+  if (req.method === 'POST' && req.body && req.body.modo === 'emitir') {
+    try {
+      const ses = readSession(req);
+      const simular = req.body.simular !== false;
+      const pid = String(req.body.pedido_id || '');
+      if (!pid) return res.status(400).json({ error: 'Informe o pedido' });
+      const q = async (u) => (await (await fetch(`${SB}/rest/v1/${u}`, { headers: sb })).json());
+      const p = (await q(`pedidos?id=eq.${encodeURIComponent(pid)}&select=id,status,total,bling_id,cliente_snapshot,itens_snapshot,fat_forma`))[0];
+      if (!p) return res.status(404).json({ error: 'Pedido não encontrado' });
+      const fl = (await q(`pedido_fluxo?pedido_id=eq.${encodeURIComponent(pid)}&select=nf_status`))[0];
+      const cfg = (await q(`financeiro_config?chave=eq.nf_emissao_ativa&select=valor`))[0];
+      const flag = cfg && Number(cfg.valor) === 1;
+      let cli = p.cliente_snapshot; for (let i = 0; i < 3 && typeof cli === 'string'; i++) { try { cli = JSON.parse(cli); } catch (e) { break; } }
+      let its = p.itens_snapshot; for (let i = 0; i < 3 && typeof its === 'string'; i++) { try { its = JSON.parse(its); } catch (e) { break; } }
+      cli = cli || {}; its = Array.isArray(its) ? its : [];
+      const doc = String(cli.cnpj || cli.cpf || '').replace(/\D/g, '');
+      const checks = [
+        { ok: p.status === 'fechado', txt: 'Pedido fechado' },
+        { ok: !(fl && fl.nf_status === 'emitida'), txt: 'Ainda sem NF emitida' },
+        { ok: doc.length === 11 || doc.length === 14, txt: 'CPF/CNPJ válido' },
+        { ok: its.length > 0 && its.every(x => Number(x.qty) > 0 && Number(x.price) > 0), txt: 'Itens com quantidade e preço' },
+        { ok: Number(p.total) > 0, txt: 'Total maior que zero' },
+        { ok: !!p.bling_id, txt: 'Pedido existe no Bling' },
+      ];
+      const ok = checks.every(c => c.ok);
+      if (simular) return res.status(200).json({ ok, simulado: true, checks, mensagem: ok ? 'Simulação concluída: o pedido está pronto. Nada foi criado no Bling.' : 'Há pendências. Nada foi criado no Bling.' });
+      if (!ses || ses.r !== 'admin') return res.status(403).json({ error: 'Somente administrador gera NF', checks });
+      if (!flag) return res.status(403).json({ error: 'Geração de NF pelo sistema está bloqueada', checks });
+      if (!ok) return res.status(422).json({ error: 'Pedido com pendências', checks });
+      const token = await getValidAccessToken(SB, KEY, CID, CSEC);
+      if (!token) return res.status(401).json({ error: 'Bling não conectado' });
+      const gr = await fetch(`https://api.bling.com.br/Api/v3/pedidos/vendas/${encodeURIComponent(p.bling_id)}/gerar-nfe`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+      const gj = await gr.json().catch(() => ({}));
+      if (!gr.ok) return res.status(gr.status).json({ error: 'Bling ' + gr.status + ': ' + JSON.stringify(gj).slice(0, 250), checks });
+      return res.status(200).json({ ok: true, checks, mensagem: 'NF gerada no Bling. Confira e envie à SEFAZ pelo Bling; o sistema recebe o número e o PDF na próxima verificação.', retorno: gj });
+    } catch (e) { return res.status(500).json({ error: e.message }); }
+  }
 
   try {
     const pend = await (await fetch(
