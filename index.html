@@ -20234,7 +20234,9 @@ function fxDRE(mes){
   const grupos=(FX.centros||[]).filter(c=>!c.pai&&c.codigo!=='9').map(g=>({g,total:soma(opDesp.filter(x=>x.centro_custo&&(x.centro_custo===g.codigo||x.centro_custo.indexOf(g.codigo+'.')===0))),filhos:FX.centros.filter(f=>f.pai===g.codigo).map(f=>({f,total:soma(opDesp.filter(x=>x.centro_custo===f.codigo))})).filter(o=>o.total)})).filter(o=>o.total);
   const semCentro=soma(opDesp.filter(x=>!x.centro_custo));
   const R=soma(opRec), D=soma(opDesp);
-  return {R,D,res:R-D,b2b:porCanal('b2b'),b2c:porCanal('b2c'),outras:R-porCanal('b2b')-porCanal('b2c'),grupos,semCentro,aporte:soma(foraRec),retiradas:soma(foraDesp)};
+  const mk={}; opRec.forEach(x=>{ const k=x.marca||'Sem marca (receita sem pedido)'; mk[k]=(mk[k]||0)+v(x); });
+  const porMarca=Object.keys(mk).map(k=>({marca:k,total:mk[k]})).sort((p,q)=>q.total-p.total);
+  return {porMarca,R,D,res:R-D,b2b:porCanal('b2b'),b2c:porCanal('b2c'),outras:R-porCanal('b2b')-porCanal('b2c'),grupos,semCentro,aporte:soma(foraRec),retiradas:soma(foraDesp)};
 }
 FINX['fin-t-ctb-relat']=async el=>{
   const mes=FX.mes, d=fxDRE(mes), pc=(a)=>d.R>0?' <span style="color:var(--txt-mid);font-weight:normal;">('+Math.round(a/d.R*100)+'%)</span>':'';
@@ -20245,11 +20247,13 @@ FINX['fin-t-ctb-relat']=async el=>{
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Receitas do mês',fmtBRL(d.R),'#1F5C2E')+fxKpi('Despesas do mês',fmtBRL(d.D),'#B03A2E')+fxKpi('Resultado de caixa',fmtBRL(d.res),d.res>=0?'#1F5C2E':'#B03A2E')+fxKpi('Despesas sem centro',fmtBRL(d.semCentro),d.semCentro?'#B03A2E':'#1F5C2E')+'</div>'
    +'<div class="ft-grid">'+fxCard('Receitas por canal',fxTab([['Canal'],['Valor','right']],['<tr>'+fxTd('B2B')+fxTd(fmtBRL(d.b2b)+pc(d.b2b),'right')+'</tr>','<tr>'+fxTd('B2C')+fxTd(fmtBRL(d.b2c)+pc(d.b2c),'right')+'</tr>','<tr>'+fxTd('Sem canal (outras receitas)')+fxTd(fmtBRL(d.outras),'right')+'</tr>'],300))
    +fxCard('Fora do resultado',fxTab([['Item'],['Valor','right']],['<tr>'+fxTd('Aportes de sócios')+fxTd(fmtBRL(d.aporte),'right')+'</tr>','<tr>'+fxTd('Retiradas, repasses e investimentos')+fxTd(fmtBRL(d.retiradas),'right')+'</tr>'],300))+'</div>'
+   +fxCard('Receitas por marca',fxTab([['Marca'],['Valor','right']],d.porMarca.map(o=>'<tr>'+fxTd(nfEsc(o.marca))+fxTd(fmtBRL(o.total)+pc(o.total),'right')+'</tr>'),300))
    +fxCard('Despesas por centro de custo',fxTab([['Centro'],['Valor','right']],[linhaG+(d.semCentro?'<tr>'+fxTd('<span style="color:#B03A2E;">Sem centro de custo</span>')+fxTd(fmtBRL(d.semCentro),'right')+'</tr>':'')],420))
    +fxCard('Últimos 6 meses',fxTab([['Mês'],['Receitas','right'],['Despesas','right'],['Resultado','right']],hist,480))
-   +'<div style="font-size:11px;color:var(--txt-mid);">Regime de caixa: só entra o que já foi pago ou recebido, pela data do pagamento. Despesas ainda não têm canal; por isso o resultado por canal mostra só as receitas. Margem por marca e custo da mercadoria vendida entram quando o custo por garrafa for ligado aos pedidos.</div>';
+   +'<div style="font-size:11px;color:var(--txt-mid);">Regime de caixa: só entra o que já foi pago ou recebido, pela data do pagamento. Despesas ainda não têm canal; por isso o resultado por canal mostra só as receitas. A marca vem dos itens do pedido (acima de 70% do valor; senão "Mista"). Margem por marca e custo da mercadoria vendida entram quando cada produto for ligado ao seu lote de importação.</div>';
 };
 function fxCsvDRE(){ const d=fxDRE(FX.mes), L=[['Linha','Valor'],['Receitas B2B',d.b2b],['Receitas B2C',d.b2c],['Outras receitas',d.outras],['Receitas total',d.R]];
+  d.porMarca.forEach(o=>L.push(['Receita marca '+o.marca,o.total]));
   d.grupos.forEach(o=>{ L.push([o.g.codigo+' '+o.g.nome,o.total]); o.filhos.forEach(f=>L.push(['   '+f.f.codigo+' '+f.f.nome,f.total])); });
   L.push(['Sem centro',d.semCentro],['Despesas total',d.D],['Resultado de caixa',d.res],['Aportes (fora)',d.aporte],['Retiradas e investimentos (fora)',d.retiradas]); fxBaixar('resultado_'+FX.mes+'.csv',fxCSV(L)); }
 async function fxFechar(v){
