@@ -3116,7 +3116,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 <input type="hidden" id="lc-c-id">
 <label class="mlbl">Tipo</label><select class="mfi" id="lc-c-tipo" onchange="lcClassTipo()"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
 <label class="mlbl">Categoria</label><select class="mfi" id="lc-c-cat"></select>
-<label class="mlbl">Canal</label><select class="mfi" id="lc-c-canal"><option value="">Sem canal</option><option value="b2b">B2B</option><option value="b2c">B2C</option></select>
+<label class="mlbl">Canal</label><select class="mfi" id="lc-c-canal"><option value="">Sem canal</option><option value="b2b">B2B</option><option value="b2c">B2C</option></select><label class="mlbl">Centro de custo (despesas)</label><select class="mfi" id="lc-c-centro"></select>
 <label class="mlbl">Cliente / favorecido</label><input class="mfi" id="lc-c-contra" type="text">
 <label class="mlbl">Descrição</label><input class="mfi" id="lc-c-desc" type="text">
 <label class="mlbl">Observação</label><input class="mfi" id="lc-c-obs" type="text">
@@ -7114,6 +7114,7 @@ async function finTesteLerNF(){
   }catch(e){ out.textContent='Erro: '+e.message; }
 }
 function finRenderTela(name){
+  if(typeof FINX!=='undefined'&&FINX[name]){ const e0=document.getElementById('ft-'+name); if(e0){ fxRodar(name,e0); return; } }
   const t=FIN_TELAS[name], el=document.getElementById('ft-'+name); if(!t||!el) return;
   const li=a=>a.map(x=>'<li>'+nfEsc(x)+'</li>').join('');
   const st=FIN_ST[t.st];
@@ -12480,6 +12481,7 @@ async function lcRegistrarSobrasC6(sobras,arquivo){
       categoria:null,canal:null,data_competencia:r.venc,conta:'C6',a_classificar:true,c6_chave:chave,criado_por:CU.user,atualizado_por:CU.user,atualizado_em:agora},campos));
     res.novas++; if(pago) res.pagas++;
   }
+  await fxAplicarRegras(novos);
   for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:lcUniforme(novos.slice(i,i+100))}); }
   return res;
 }
@@ -12791,9 +12793,9 @@ async function lcGrpIA(){
 }
 async function lcGrpGravar(g,cat,canal){
   const agora=new Date().toISOString();
-  for(const x of g.itens){ await dbCall('update','lancamentos',{data:{categoria:cat,canal:canal||null,a_classificar:false,atualizado_por:CU.user,atualizado_em:agora},filters:{id:x.id}}); }
+  for(const x of g.itens){ await dbCall('update','lancamentos',{data:{categoria:cat,canal:canal||null,centro_custo:(g.tipo==='despesa'?((lcRegras[g.tipo+'|'+lcChave(g.itens[0])]||{}).centro_custo||fxCentroPadrao(cat)):null),classif_por:CU.user,classif_conf:'confirmada',classif_em:agora,a_classificar:false,atualizado_por:CU.user,atualizado_em:agora},filters:{id:x.id}}); }
   const ch=lcChave(g.itens[0]);
-  if(ch){ try{ await dbCall('upsert','lancamentos_regras',{data:{chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null,criado_por:CU.user},onConflict:'chave,tipo'}); lcRegras[g.tipo+'|'+ch]={chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null}; }catch(e){ console.warn('regra não salva:',e.message); } }
+  if(ch){ try{ await dbCall('upsert','lancamentos_regras',{data:{chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null,centro_custo:(g.tipo==='despesa'?((lcRegras[g.tipo+'|'+ch]||{}).centro_custo||fxCentroPadrao(cat)):null),criado_por:CU.user},onConflict:'chave,tipo'}); lcRegras[g.tipo+'|'+ch]={chave:ch,tipo:g.tipo,categoria:cat,canal:canal||null}; }catch(e){ console.warn('regra não salva:',e.message); } }
 }
 async function lcGrpClassificar(i){
   const g=(window._lcGrp||[])[i]; if(!g) return;
@@ -12823,7 +12825,7 @@ function lcClassTipo(){
 function lcClassAbrir(id){
   const x=(lcCache||[]).find(r=>r.id===id); if(!x) return;
   const v=(i,val)=>{ document.getElementById(i).value=val==null?'':val; };
-  v('lc-c-id',x.id); v('lc-c-tipo',x.tipo); lcClassTipo(); v('lc-c-cat',x.categoria); v('lc-c-canal',x.canal); v('lc-c-contra',x.contraparte); v('lc-c-desc',x.descricao); v('lc-c-obs',x.observacoes);
+  v('lc-c-id',x.id); v('lc-c-tipo',x.tipo); lcClassTipo(); v('lc-c-cat',x.categoria); v('lc-c-canal',x.canal); (function(){ const sc=document.getElementById('lc-c-centro'); if(sc){ sc.innerHTML=fxOptCentros(x.centro_custo||''); } })(); v('lc-c-contra',x.contraparte); v('lc-c-desc',x.descricao); v('lc-c-obs',x.observacoes);
   document.getElementById('lc-c-info').textContent=(LC_ORIG[x.origem]||x.origem)+' · '+fmtBRL(lcValorEf(x))+' · '+(lcDataCaixa(x)?chBR(lcDataCaixa(x)):'')+(x.documento?' · doc '+x.documento:'');
   document.getElementById('lc-c-msg').textContent='';
   document.getElementById('modal-lc-class').classList.add('open');
@@ -12832,7 +12834,7 @@ async function lcClassSalvar(){
   const g=i=>document.getElementById(i).value.trim(), id=g('lc-c-id'), msg=document.getElementById('lc-c-msg');
   if(!g('lc-c-cat')){ msg.textContent='Escolha a categoria.'; return; }
   try{
-    await dbCall('update','lancamentos',{data:{tipo:g('lc-c-tipo'),categoria:g('lc-c-cat'),canal:g('lc-c-canal')||null,contraparte:g('lc-c-contra')||null,descricao:g('lc-c-desc')||null,observacoes:g('lc-c-obs')||null,a_classificar:false,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},filters:{id}});
+    await dbCall('update','lancamentos',{data:{tipo:g('lc-c-tipo'),categoria:g('lc-c-cat'),canal:g('lc-c-canal')||null,centro_custo:(g('lc-c-tipo')==='despesa'?(g('lc-c-centro')||fxCentroPadrao(g('lc-c-cat'))):null),classif_por:CU.user,classif_conf:'confirmada',classif_em:new Date().toISOString(),contraparte:g('lc-c-contra')||null,descricao:g('lc-c-desc')||null,observacoes:g('lc-c-obs')||null,a_classificar:false,atualizado_por:CU.user,atualizado_em:new Date().toISOString()},filters:{id}});
     try{ audit('editar','Lançamento classificado ('+g('lc-c-cat')+')',id); }catch(e){}
     closeModal('modal-lc-class'); await lcCarregar(); lcDesenhar(); showToast('Lançamento classificado',true);
   }catch(e){ msg.textContent='Erro: '+e.message; }
@@ -12938,6 +12940,7 @@ async function lcProcessarExtrato(linhas,arquivo){
       novos.push(Object.assign(row,{excluido:false,conciliado:false,a_classificar:ac})); res.novas++; if(ac) res.aClassificar++;
     }
   });
+  await fxAplicarRegras(novos);
   for(let i=0;i<novos.length;i+=100){ await dbCall('insert','lancamentos',{data:lcUniforme(novos.slice(i,i+100))}); }
   for(const u of upd){ await dbCall('update','lancamentos',{data:{conciliado:true,conciliado_ref:u.ref,atualizado_por:CU.user,atualizado_em:agora},filters:{id:u.id}}); }
   return res;
@@ -19995,5 +19998,369 @@ function crmAplicarMenus(){
   </div>
 </div></div>
 
+<script>
+/* ===== Financeiro 3.0: telas reais (etapas 1, 2, 3 e 6) ===== */
+const FINX={};
+const FX={centros:[],orc:{},proc:[],lotes:[],depara:{},cfg:{},mes:'',atual:null,el:null,f:{pp:{st:'',canal:'',q:''},at:{q:''}},nfSel:null,fila:[]};
+function fxPode(){ return CU&&(CU.role==='admin'||CU.categoria==='fin_gerente'); }
+function fxMesHoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function fxHoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fxData(x){ return lcDataCaixa(x)||''; }
+function fxAtivos(){ return (lcCache||[]).filter(x=>!x.excluido&&x.status!=='cancelado'); }
+function fxJ(v){ let x=v; try{ for(let i=0;i<3&&typeof x==='string';i++) x=JSON.parse(x); }catch(e){} return x||{}; }
+function fxDias(a,b){ return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000); }
+function fxN(v){ return Number(v)||0; }
+function fxNome(c){ const m=(FX.centros||[]).find(x=>x.codigo===c); return m?m.codigo+' · '+m.nome:'— sem centro —'; }
+function fxFolhas(){ return (FX.centros||[]).filter(c=>c.pai); }
+function fxOptCentros(sel){ const g={}; (FX.centros||[]).filter(c=>!c.pai).forEach(c=>{ g[c.codigo]=c; });
+  return '<option value="">— escolha —</option>'+Object.values(g).map(p=>'<optgroup label="'+nfEsc(p.codigo+' '+p.nome)+'">'+fxFolhas().filter(c=>c.pai===p.codigo).map(c=>'<option value="'+c.codigo+'"'+(c.codigo===sel?' selected':'')+'>'+nfEsc(c.codigo+' '+c.nome)+'</option>').join('')+'</optgroup>').join(''); }
+function fxKpi(t,v,cor){ return '<div style="flex:1;min-width:150px;background:var(--white);border:1px solid var(--stripe);border-radius:8px;padding:10px 12px;"><div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-mid);">'+nfEsc(t)+'</div><div style="font-size:19px;font-weight:bold;color:'+(cor||'var(--wine)')+';margin-top:3px;">'+v+'</div></div>'; }
+function fxTab(cab,linhas,min){ return '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:'+(min||720)+'px;"><thead><tr style="background:var(--stripe);text-align:left;">'+cab.map(h=>'<th style="padding:6px;'+(h[1]?'text-align:'+h[1]+';':'')+'">'+nfEsc(h[0])+'</th>').join('')+'</tr></thead><tbody>'+(linhas.length?linhas.join(''):'<tr><td colspan="'+cab.length+'" style="padding:16px;text-align:center;color:var(--txt-mid);">Nada para mostrar.</td></tr>')+'</tbody></table></div>'; }
+function fxTd(v,al,st){ return '<td style="padding:6px;border-top:1px solid var(--stripe);'+(al?'text-align:'+al+';':'')+(st||'')+'">'+v+'</td>'; }
+function fxTit(t,s,extra){ return '<div style="margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;"><div><div class="ptitle">'+nfEsc(t)+'</div><div class="psub">'+nfEsc(s)+'</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'+(extra||'')+'</div></div>'; }
+function fxMesCtl(){ return '<input type="month" class="lf" style="width:auto;margin:0;" value="'+(FX.mes||fxMesHoje())+'" onchange="FX.mes=this.value;fxRefresh()">'; }
+function fxCard(t,h){ return '<div class="ft-card" style="margin-bottom:12px;"><div class="ft-h">'+nfEsc(t)+'</div>'+h+'</div>'; }
+function fxCSV(linhas){ return '﻿'+linhas.map(r=>r.map(c=>{ const s=c==null?'':(typeof c==='number'?String(c).replace('.',','):String(c)); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(';')).join('\r\n'); }
+function fxBaixar(nome,texto){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([texto],{type:'text/csv;charset=utf-8'})); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
+async function fxCarregar(){
+  const q=async(t,o)=>{ try{ return (await dbCall('select',t,o))||[]; }catch(e){ return []; } };
+  const [c,o,p,l,d,cf]=await Promise.all([q('fin_centros_custo',{select:'*',order:'ordem.asc'}),q('fin_orcamento',{select:'*'}),q('fin_processos_importacao',{select:'*',order:'id.asc'}),q('financeiro_import_lotes',{select:'*'}),q('fin_depara_contador',{select:'*'}),q('financeiro_config',{select:'*'})]);
+  FX.centros=c; FX.orc={}; o.forEach(x=>{ FX.orc[x.centro+'|'+x.mes]=Number(x.valor)||0; }); FX.proc=p; FX.lotes=l.filter(x=>!x.excluido);
+  FX.depara={}; d.forEach(x=>{ FX.depara[x.centro]=x; }); FX.cfg={}; cf.forEach(x=>{ FX.cfg[x.chave]=Number(x.valor); });
+  await lcCarregar();
+}
+async function fxRodar(name,el){
+  FX.atual=name; FX.el=el; if(!FX.mes) FX.mes=fxMesHoje();
+  if(!el.innerHTML) el.innerHTML='<div style="padding:20px;color:var(--txt-mid);">Carregando…</div>';
+  try{ await fxCarregar(); await FINX[name](el); }
+  catch(e){ el.innerHTML='<div style="padding:20px;color:var(--red);">Erro ao carregar: '+nfEsc(e.message)+'</div>'; }
+}
+function fxRefresh(){ if(FX.atual&&FX.el) fxRodar(FX.atual,FX.el); }
+
+/* ---------- Etapa 1: centros de custo, processos, regras ---------- */
+function fxRealizado(cod,fn){ return fxAtivos().filter(x=>x.status==='pago'&&x.tipo==='despesa'&&x.centro_custo&&(x.centro_custo===cod||x.centro_custo.indexOf(cod+'.')===0)&&fn(x)).reduce((s,x)=>s+fxN(lcValorEf(x)),0); }
+function fxOrc(cod,mes){ const k=cod+'|'+mes; if(k in FX.orc) return FX.orc[k]; const c=FX.centros.find(x=>x.codigo===cod); return c?fxN(c.orcamento_mensal):0; }
+function fxCustoLote(l){ const inv=fxN(l.valor_invoice)*((l.moeda&&l.moeda!=='BRL')?(fxN(l.cambio)||1):1); const extra=['frete_intl','seguro','ii','ipi_imp','pis_cofins_imp','icms_imp','despachante','armaz_porto','siscomex','lab_analise','outros'].reduce((s,k)=>s+fxN(l[k]),0); return {inv,extra,total:inv+extra}; }
+async function fxSalvarCC(cod,campo,val){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  try{
+    if(campo==='orcamento_mes'){ await dbCall('upsert','fin_orcamento',{data:{centro:cod,mes:FX.mes,valor:fxN(String(val).replace(',','.'))},onConflict:'centro,mes'}); }
+    else if(campo==='orcamento_mensal'){ await dbCall('update','fin_centros_custo',{data:{orcamento_mensal:fxN(String(val).replace(',','.')),atualizado_em:new Date().toISOString()},filters:{codigo:cod}}); }
+    else { await dbCall('update','fin_centros_custo',{data:{[campo]:val,atualizado_em:new Date().toISOString()},filters:{codigo:cod}}); }
+    try{ audit('editar','Centro de custo '+cod+' · '+campo,'financeiro'); }catch(e){}
+    showToast('Salvo',true); fxRefresh();
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-ctb-cc']=async el=>{
+  const mes=FX.mes, ano=mes.slice(0,4), pode=fxPode();
+  const inp=(cod,campo,val,w)=>pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:'+w+'px;'+(campo.indexOf('orc')===0?'text-align:right;':'')+'" value="'+nfEsc(val)+'" onchange="fxSalvarCC(\''+cod+'\',\''+campo+'\',this.value)">':nfEsc(val);
+  let totR=0,totO=0;
+  const linhas=FX.centros.map(c=>{
+    const raiz=!c.pai, r=fxRealizado(c.codigo,x=>fxData(x).slice(0,7)===mes), ra=fxRealizado(c.codigo,x=>fxData(x).slice(0,4)===ano&&fxData(x).slice(0,7)<=mes);
+    const o=raiz?FX.centros.filter(f=>f.pai===c.codigo).reduce((s,f)=>s+fxOrc(f.codigo,mes),0):fxOrc(c.codigo,mes);
+    if(raiz&&c.codigo!=='8'&&c.codigo!=='9'){ totR+=r; totO+=o; }
+    const pc=o>0?Math.round(r/o*100):null, cor=pc==null?'':(pc>100?'#B03A2E':(pc>=90?'#B9770E':'#1F5C2E'));
+    const n=fxAtivos().filter(x=>x.status==='pago'&&x.tipo==='despesa'&&x.centro_custo&&(x.centro_custo===c.codigo||x.centro_custo.indexOf(c.codigo+'.')===0)&&fxData(x).slice(0,7)===mes).length;
+    return '<tr style="'+(raiz?'background:var(--sand);font-weight:bold;':'')+'">'+fxTd((raiz?'':'&nbsp;&nbsp;&nbsp;')+nfEsc(c.codigo)+' · '+nfEsc(c.nome)+(c.descricao&&!raiz?'<div style="font-size:10px;font-weight:normal;color:var(--txt-mid);">'+nfEsc(c.descricao)+'</div>':''))
+      +fxTd(raiz?'':nfEsc({D:'Direto',C:'Compartilhado',N:'Corporativo'}[c.tipo]||''))
+      +fxTd(raiz?nfEsc(c.responsavel||''):inp(c.codigo,'responsavel',c.responsavel||'',130))
+      +fxTd(raiz?fmtBRL(o):inp(c.codigo,'orcamento_mes',String(o).replace('.',','),90),'right')
+      +fxTd(fmtBRL(r),'right')+fxTd(pc==null?'—':'<span style="color:'+cor+';font-weight:bold;">'+pc+'%</span>','right')+fxTd(fmtBRL(ra),'right')+fxTd(n||'','right')+'</tr>';
+  });
+  const lotes=FX.proc.map(p=>{ const l=FX.lotes.find(x=>x.id===p.lote_id), c=l?fxCustoLote(l):{inv:0,extra:0,total:0}, q=l?fxN(l.qtd_garrafas):0;
+    return '<tr>'+fxTd('<b>'+nfEsc(p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(p.descricao||'')+'</div>')+fxTd(l?cobFmtData(l.data_chegada):'—')+fxTd(fmtBRL(c.inv),'right')+fxTd(fmtBRL(c.extra),'right')+fxTd('<b>'+fmtBRL(c.total)+'</b>','right')+fxTd(q?fmtBRL(c.total/q):'—','right')+fxTd(q?(q).toLocaleString('pt-BR'):'','right')+'</tr>'; });
+  const sem=fxAtivos().filter(x=>x.tipo==='despesa'&&x.centro_custo==='1.1'&&!x.processo_id).reduce((s,x)=>s+fxN(lcValorEf(x)),0);
+  el.innerHTML=fxTit('Centros de custo','Onde cada gasto nasce, quem responde por ele e quanto já foi usado do orçamento.',fxMesCtl())
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Gasto no mês',fmtBRL(totR))+fxKpi('Orçamento do mês',fmtBRL(totO))+fxKpi('Usado',totO>0?Math.round(totR/totO*100)+'%':'—')+'</div>'
+   +fxTab([['Centro'],['Tipo'],['Responsável'],['Orçamento do mês','right'],['Realizado no mês','right'],['% usado','right'],['Realizado no ano','right'],['Lanç.','right']],linhas,900)
+   +'<div style="font-size:11px;color:var(--txt-mid);margin:6px 0 14px;">'+(pode?'Responsável e orçamento podem ser editados aqui (orçamento vale para o mês escolhido). ':'Somente administrador e gerente de finanças editam. ')+'Gasto = despesas já pagas e classificadas no centro, pela data do pagamento.</div>'
+   +fxCard('Processos de importação e custo desembarcado','<div style="font-size:12px;margin-bottom:8px;">Cada lote cadastrado vira um processo. O custo total soma a invoice (convertida) com frete, seguro, impostos, despachante e demais custos do lote.</div>'
+     +fxTab([['Processo'],['Chegada'],['Invoice','right'],['Custos de importação','right'],['Total do lote','right'],['Custo por garrafa','right'],['Garrafas','right']],lotes,820)
+     +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Pagamentos de importação (centro 1.1) no extrato ainda sem processo vinculado: <b>'+fmtBRL(sem)+'</b>. O vínculo é feito conforme os lotes forem fechados.</div>');
+};
+function fxGruposBaixa(){
+  const G={}; fxAtivos().filter(x=>x.classif_conf==='baixa').forEach(x=>{ const k=x.tipo+'|'+lcChave(x); (G[k]=G[k]||{k,tipo:x.tipo,nome:x.contraparte||x.descricao||'—',itens:[]}).itens.push(x); });
+  return Object.values(G).map(g=>Object.assign(g,{total:g.itens.reduce((s,x)=>s+fxN(lcValorEf(x)),0)})).sort((a,b)=>b.total-a.total);
+}
+async function fxConfirmar(i){
+  const g=(window._fxRev||[])[i]; if(!g) return; const sel=document.getElementById('fx-rv-'+i), cen=sel?sel.value:'';
+  if(g.tipo==='despesa'&&!cen){ showToast('Escolha o centro de custo'); return; }
+  const agora=new Date().toISOString();
+  try{
+    for(const x of g.itens){ await dbCall('update','lancamentos',{data:{centro_custo:cen||x.centro_custo||null,classif_conf:'confirmada',classif_por:CU.user,classif_em:agora,atualizado_por:CU.user,atualizado_em:agora},filters:{id:x.id}}); }
+    const ch=lcChave(g.itens[0]); const x0=g.itens[0];
+    if(ch){ try{ await dbCall('upsert','lancamentos_regras',{data:{chave:ch,tipo:g.tipo,categoria:x0.categoria,canal:x0.canal||null,centro_custo:cen||x0.centro_custo||null,criado_por:CU.user},onConflict:'chave,tipo'}); }catch(e){} }
+    try{ audit('editar','Classificação confirmada: '+g.nome+' → '+cen,'financeiro'); }catch(e){}
+    showToast('Confirmado e regra salva',true); fxRefresh();
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxApagarRegra(chave,tipo){
+  if(!fxPode()||!confirm('Apagar esta regra? Os lançamentos já classificados não mudam.')) return;
+  try{ await dbCall('delete','lancamentos_regras',{filters:{chave,tipo}}); showToast('Regra apagada',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-ctb-regras']=async el=>{
+  const A=fxAtivos(), nCla=A.filter(x=>x.classif_por==='claude'&&x.classif_conf!=='confirmada').length, nBx=A.filter(x=>x.classif_conf==='baixa').length, nPend=A.filter(x=>x.a_classificar).length, nSem=A.filter(x=>x.tipo==='despesa'&&!x.centro_custo).length;
+  const G=fxGruposBaixa(); window._fxRev=G;
+  let regras=[]; try{ regras=(await dbCall('select','lancamentos_regras',{select:'*',order:'chave.asc'}))||[]; }catch(e){}
+  const rv=G.map((g,i)=>'<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+g.itens.length+' lançamento(s)</div>')+fxTd(g.tipo==='receita'?'▲ Receita':'▼ Despesa')+fxTd(fmtBRL(g.total),'right')+fxTd(nfEsc(lcCatNome(g.itens[0].categoria)))
+    +fxTd(g.tipo==='despesa'?'<select id="fx-rv-'+i+'" style="font-size:11px;max-width:230px;">'+fxOptCentros(g.itens[0].centro_custo)+'</select>':'<select id="fx-rv-'+i+'" style="display:none;"></select>—')+fxTd('<button class="bsm bsm-w" onclick="fxConfirmar('+i+')">Confirmar</button>')+'</tr>');
+  const rg=regras.map(r=>'<tr>'+fxTd(nfEsc(r.chave))+fxTd(nfEsc(r.tipo))+fxTd(nfEsc(lcCatNome(r.categoria)))+fxTd(nfEsc((r.canal||'').toUpperCase()))+fxTd(r.centro_custo?nfEsc(fxNome(r.centro_custo)):'—')+fxTd(nfEsc(r.criado_por||''))+fxTd(fxPode()?'<button class="bsm bsm-w" onclick="fxApagarRegra(\''+nfEsc(r.chave).replace(/\\/g,'')+'\',\''+r.tipo+'\')">Apagar</button>':'')+'</tr>');
+  el.innerHTML=fxTit('Regras de classificação','Cada favorecido tem uma regra: lançamentos novos do extrato já entram com categoria, centro e canal.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Classificados pelo sistema',nCla)+fxKpi('Para revisar (baixa confiança)',nBx,nBx?'#B9770E':'#1F5C2E')+fxKpi('Ainda a classificar',nPend,nPend?'#B03A2E':'#1F5C2E')+fxKpi('Despesas sem centro',nSem,nSem?'#B03A2E':'#1F5C2E')+fxKpi('Regras cadastradas',regras.length)+'</div>'
+   +fxCard('Revisar: classificações em que a confiança é baixa','<div style="font-size:12px;margin-bottom:8px;">São favorecidos que o sistema não conseguiu identificar com segurança (em geral pessoas físicas). Confirme ou troque o centro e clique em Confirmar: a regra é salva e vale para os próximos lançamentos.</div>'+fxTab([['Favorecido'],['Tipo'],['Total','right'],['Categoria'],['Centro de custo'],['']],rv,820))
+   +fxCard('Regras cadastradas',fxTab([['Favorecido (chave)'],['Tipo'],['Categoria'],['Canal'],['Centro'],['Criada por'],['']],rg,820));
+};
+FINX['fin-t-ctb-plano']=async el=>{
+  const A=fxAtivos(), todas=Object.assign({},LC_CAT_REC,LC_CAT_DESP), por={};
+  A.forEach(x=>{ const k=(x.tipo==='receita'?'r|':'d|')+(x.categoria||''); const o=por[k]=por[k]||{tipo:x.tipo,cat:x.categoria,n:0,v:0,cc:{}}; o.n++; o.v+=fxN(lcValorEf(x)); if(x.centro_custo) o.cc[x.centro_custo]=(o.cc[x.centro_custo]||0)+1; });
+  const rows=Object.values(por).sort((a,b)=>a.tipo.localeCompare(b.tipo)||b.v-a.v).map(o=>{ const top=Object.entries(o.cc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]).join(', ');
+    return '<tr>'+fxTd(o.tipo==='receita'?'▲ Receita':'▼ Despesa')+fxTd(nfEsc(todas[o.cat]||o.cat||'— sem categoria —'))+fxTd(o.n,'right')+fxTd(fmtBRL(o.v),'right')+fxTd(top?nfEsc(top):'—')+'</tr>'; });
+  el.innerHTML=fxTit('Plano de contas','Categorias usadas no sistema, quanto movimentam e em quais centros de custo aparecem. A conta contábil de cada centro é cadastrada em Envio ao contador.')
+   +fxTab([['Tipo'],['Categoria'],['Lanç.','right'],['Valor','right'],['Centros mais usados']],rows,640);
+};
+
+/* ---------- Etapa 2: Receber ---------- */
+function fxParcelas(){
+  const hoje=fxHoje();
+  return fxAtivos().filter(x=>x.tipo==='receita'&&x.origem==='pedido').map(x=>{ const v=lcData10(x.data_vencimento)||'', pg=x.status==='pago';
+    const st=pg?'pago':(v&&v<hoje?'atrasado':'a_vencer'); return {x,v,st,dias:st==='atrasado'?fxDias(v,hoje):0,valor:fxN(pg?lcValorEf(x):x.valor)}; });
+}
+function fxStLabel(p){ return p.st==='pago'?'<span style="color:#1F5C2E;font-weight:bold;">Pago'+(p.x.data_pagamento?' em '+cobFmtData(p.x.data_pagamento):'')+'</span>':(p.st==='atrasado'?'<span style="color:#B03A2E;font-weight:bold;">Atrasado '+p.dias+' d</span>':'<span style="color:#7A5200;">A vencer</span>'); }
+FINX['fin-t-pag-pedido']=async el=>{
+  const f=FX.f.pp, P=fxParcelas(); let L=P;
+  if(f.st) L=L.filter(p=>p.st===f.st); if(f.canal) L=L.filter(p=>(p.x.canal||'')===f.canal);
+  const q=(f.q||'').toLowerCase(); if(q) L=L.filter(p=>String(p.x.contraparte||'').toLowerCase().includes(q)||String(p.x.pedido_id||'').toLowerCase().includes(q));
+  L=L.slice().sort((a,b)=>(a.v||'').localeCompare(b.v||''));
+  const soma=a=>a.reduce((s,p)=>s+p.valor,0);
+  const rows=L.map(p=>'<tr>'+fxTd('<b>'+nfEsc(p.x.pedido_id||'—')+'</b>')+fxTd(nfEsc(p.x.contraparte||'—'))+fxTd(nfEsc(String(p.x.parcela||'')),'center')+fxTd(nfEsc((p.x.canal||'').toUpperCase()))+fxTd(p.v?cobFmtData(p.v):'—')+fxTd(fmtBRL(p.valor),'right')+fxTd(fxStLabel(p))+'</tr>');
+  const sel=(id,opts,val)=>'<select class="lf" style="width:auto;margin:0;" onchange="FX.f.pp.'+id+'=this.value;fxRefresh()">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  el.innerHTML=fxTit('Pagamentos dos pedidos','Cada parcela de cada pedido: quem já pagou, quem vai vencer e quem está atrasado.',
+     sel('st',[['','Todos os status'],['pago','Pago'],['a_vencer','A vencer'],['atrasado','Atrasado']],f.st)+sel('canal',[['','B2B e B2C'],['b2b','B2B'],['b2c','B2C']],f.canal)+'<input class="lf" style="width:180px;margin:0;" placeholder="Cliente ou pedido" value="'+nfEsc(f.q)+'" onchange="FX.f.pp.q=this.value;fxRefresh()">')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Recebido',fmtBRL(soma(P.filter(p=>p.st==='pago'))),'#1F5C2E')+fxKpi('A vencer',fmtBRL(soma(P.filter(p=>p.st==='a_vencer'))))+fxKpi('Atrasado',fmtBRL(soma(P.filter(p=>p.st==='atrasado'))),'#B03A2E')+fxKpi('Parcelas',P.length)+'</div>'
+   +fxTab([['Pedido'],['Cliente'],['Parcela','center'],['Canal'],['Vencimento'],['Valor','right'],['Situação']],rows,760)
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Situação vem dos lançamentos dos pedidos; a baixa é feita pela conciliação do extrato (Banco) ou manualmente em Lançamentos.</div>';
+};
+FINX['fin-t-atraso']=async el=>{
+  const P=fxParcelas().filter(p=>p.st==='atrasado'&&p.valor>0), G={};
+  P.forEach(p=>{ const k=String(p.x.contraparte||'—'); (G[k]=G[k]||{nome:k,itens:[],canal:p.x.canal||''}).itens.push(p); });
+  const L=Object.values(G).map(g=>Object.assign(g,{total:g.itens.reduce((s,p)=>s+p.valor,0),max:Math.max.apply(null,g.itens.map(p=>p.dias))})).sort((a,b)=>b.total-a.total); window._fxAt=L;
+  const q=(FX.f.at.q||'').toLowerCase(), LL=q?L.filter(g=>g.nome.toLowerCase().includes(q)):L;
+  const fx=(a,b)=>P.filter(p=>p.dias>=a&&p.dias<=b).reduce((s,p)=>s+p.valor,0);
+  const rows=LL.map(g=>{ const i=L.indexOf(g); return '<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+g.itens.map(p=>nfEsc(p.x.pedido_id||'')+' p'+nfEsc(String(p.x.parcela||''))).join(' · ')+'</div>')+fxTd(nfEsc(g.canal.toUpperCase()))+fxTd(g.itens.length,'center')+fxTd(fmtBRL(g.total),'right')+fxTd('<span style="color:#B03A2E;font-weight:bold;">'+g.max+' d</span>','right')+fxTd('<button class="bsm bsm-w" onclick="fxCopiarCobranca('+i+')">Copiar mensagem</button>')+'</tr>'; });
+  el.innerHTML=fxTit('Clientes em atraso','Quem está com parcela vencida e não paga, do maior valor para o menor.','<input class="lf" style="width:200px;margin:0;" placeholder="Buscar cliente" value="'+nfEsc(FX.f.at.q)+'" onchange="FX.f.at.q=this.value;fxRefresh()"><button class="bsm bsm-w" onclick="showPage(\'fin-cobranca\')">Abrir Cobrança</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Total em atraso',fmtBRL(P.reduce((s,p)=>s+p.valor,0)),'#B03A2E')+fxKpi('Clientes',L.length)+fxKpi('1 a 15 dias',fmtBRL(fx(1,15)))+fxKpi('16 a 30 dias',fmtBRL(fx(16,30)))+fxKpi('31 a 60 dias',fmtBRL(fx(31,60)))+fxKpi('Mais de 60 dias',fmtBRL(fx(61,99999)),'#B03A2E')+'</div>'
+   +fxTab([['Cliente'],['Canal'],['Parcelas','center'],['Em atraso','right'],['Maior atraso','right'],['']],rows,760)
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Cobrança é o trabalho de falar com o cliente (registro de contato, promessa de pagamento). Esta tela mostra quem cobrar e quanto.</div>';
+};
+function fxCopiarCobranca(i){
+  const g=(window._fxAt||[])[i]; if(!g) return;
+  const txt='Olá! Aqui é do financeiro da Wine\'s Gallery. Identificamos '+g.itens.length+' parcela(s) em aberto no valor de '+fmtBRL(g.total)+' ('+g.itens.map(p=>'pedido '+(p.x.pedido_id||'')+', vencida em '+cobFmtData(p.v)+', '+fmtBRL(p.valor)).join('; ')+'). Poderia nos confirmar a previsão de pagamento? Se já pagou, por favor envie o comprovante. Obrigado!';
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>showToast('Mensagem copiada',true)).catch(()=>{ prompt('Copie a mensagem:',txt); });
+}
+
+/* ---------- Etapa 3: Faturamento (NF) ---------- */
+function fxValidaPed(p){
+  const c=fxJ(p.cliente_snapshot), it=fxJ(p.itens_snapshot), itens=Array.isArray(it)?it:[], doc=String(c.cnpj||c.cpf||'').replace(/\D/g,'');
+  return [
+    {ok:p.status==='fechado',txt:'Pedido fechado'},
+    {ok:doc.length===11||doc.length===14,txt:'CPF/CNPJ do cliente válido'},
+    {ok:!!(c.end&&String(c.cep||'').replace(/\D/g,'').length>=7&&c.cidade),txt:'Endereço, CEP e cidade'},
+    {ok:itens.length>0&&itens.every(x=>fxN(x.qty)>0&&fxN(x.price)>0),txt:'Itens com quantidade e preço'},
+    {ok:fxN(p.total)>0,txt:'Valor total maior que zero'},
+    {ok:!!p.fat_forma,txt:'Forma de pagamento definida'},
+    {ok:!!p.bling_id,txt:'Pedido enviado ao Bling'}
+  ];
+}
+async function fxCarregarFila(){
+  const [peds,flx]=await Promise.all([dbCall('select','pedidos',{select:'id,status,tipo,total,bling_id,cliente_snapshot,itens_snapshot,fat_forma,fat_parcelas,vendedor_login,created_at,excluido',order:'created_at.desc'}),dbCall('select','pedido_fluxo',{select:'pedido_id,nf_status,nf_numero,nf_bling_id,nf_erro,nf_verificado_em'})]);
+  const F={}; (flx||[]).forEach(x=>{ F[x.pedido_id]=x; });
+  FX.fila=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&!(F[p.id]&&F[p.id].nf_status==='emitida')).map(p=>({p,f:F[p.id]||null,v:fxValidaPed(p)}));
+}
+FINX['fin-t-nf-fila']=async el=>{
+  await fxCarregarFila(); const L=FX.fila, prontas=L.filter(o=>o.v.every(c=>c.ok)).length;
+  const rows=L.map(o=>{ const c=fxJ(o.p.cliente_snapshot), falta=o.v.filter(x=>!x.ok);
+    return '<tr>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
+      +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Pronta para emitir</span>')
+      +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+'<button class="bsm bsm-w" onclick="FX.nfSel=\''+nfEsc(o.p.id)+'\';showPage(\'fin-t-nf-emitir\')">Conferir / emitir</button>')+'</tr>'; });
+  el.innerHTML=fxTit('Fila e validação de NF','Pedidos fechados que ainda não têm nota. Cada pedido é conferido antes de emitir.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar NFs no Bling</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Aguardando NF',L.length)+fxKpi('Prontas para emitir',prontas,'#1F5C2E')+fxKpi('Com pendência',L.length-prontas,L.length-prontas?'#B9770E':'#1F5C2E')+'</div>'
+   +fxTab([['Pedido'],['Cliente'],['Canal'],['Total','right'],['Validação'],['']],rows,860)
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">A validação confere cadastro, itens, valores e envio ao Bling. Os impostos (ICMS, IPI, PIS, COFINS) e o CFOP são calculados pelo Bling.</div>';
+};
+async function fxVerificarBling(){
+  showToast('Consultando o Bling…',false,true);
+  try{ const r=await fetch(VERCEL_URL+'/api/bling-nf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}), j=await r.json(); if(!r.ok) throw new Error(j.error||'erro');
+    showToast((j.emitidas&&j.emitidas.length)?(j.emitidas.length+' NF(s) encontrada(s)'):'Nenhuma NF nova no Bling',true); fxRefresh();
+  }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxNfSimular(id,simular){
+  const out=document.getElementById('fx-nf-res'); if(out) out.textContent=simular?'Simulando…':'Gerando no Bling…';
+  try{ const r=await fetch(VERCEL_URL+'/api/bling-nf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modo:'emitir',pedido_id:id,simular})}), j=await r.json();
+    if(out) out.innerHTML='<div style="font-size:12px;'+(r.ok?'':'color:#B03A2E;')+'">'+nfEsc(j.mensagem||j.error||JSON.stringify(j).slice(0,300))+'</div>'+((j.checks||[]).map(c=>'<div style="font-size:11px;">'+(c.ok?'✓':'✗')+' '+nfEsc(c.txt)+'</div>').join(''));
+    if(!simular&&r.ok){ try{ audit('editar','NF gerada no Bling a partir do pedido',id); }catch(e){} }
+  }catch(e){ if(out) out.textContent='Erro: '+e.message; }
+}
+async function fxNfFlag(v){
+  if(CU?.role!=='admin'){ showToast('Somente administrador'); return; }
+  if(!confirm(v?'Liberar a geração de NF no Bling a partir do sistema? A nota só será gerada quando alguém clicar em Gerar NF.':'Bloquear a geração de NF pelo sistema?')) return;
+  try{ await dbCall('upsert','financeiro_config',{data:{chave:'nf_emissao_ativa',valor:v?1:0},onConflict:'chave'}); try{ audit('editar','Geração de NF pelo sistema '+(v?'liberada':'bloqueada'),'financeiro'); }catch(e){} fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-nf-emitir']=async el=>{
+  await fxCarregarFila(); const L=FX.fila; if(!FX.nfSel&&L.length) FX.nfSel=L[0].p.id;
+  const o=L.find(x=>x.p.id===FX.nfSel), ativa=FX.cfg.nf_emissao_ativa===1;
+  const sel='<select class="lf" style="width:auto;max-width:360px;margin:0;" onchange="FX.nfSel=this.value;fxRefresh()">'+L.map(x=>'<option value="'+nfEsc(x.p.id)+'"'+(x.p.id===FX.nfSel?' selected':'')+'>'+nfEsc(x.p.id+' · '+(fxJ(x.p.cliente_snapshot).razao||''))+'</option>').join('')+'</select>';
+  let corpo='<div style="padding:16px;color:var(--txt-mid);">Nenhum pedido aguardando NF.</div>';
+  if(o){ const c=fxJ(o.p.cliente_snapshot), it=fxJ(o.p.itens_snapshot), itens=Array.isArray(it)?it:[], ok=o.v.every(x=>x.ok);
+    corpo='<div class="ft-grid">'
+     +fxCard('Destinatário','<div style="font-size:12px;line-height:1.7;"><b>'+nfEsc(c.razao||'')+'</b>'+(c.fantasia?' ('+nfEsc(c.fantasia)+')':'')+'<br>'+(c.cnpj?'CNPJ '+nfEsc(c.cnpj):'CPF '+nfEsc(c.cpf||'—'))+(c.ie?' · IE '+nfEsc(c.ie):' · IE não informada')+'<br>'+nfEsc(c.end||'—')+'<br>'+nfEsc(c.cidade||'')+' · CEP '+nfEsc(c.cep||'—')+'<br>'+nfEsc(c.email||'sem e-mail')+'</div>')
+     +fxCard('Operação e pagamento','<div style="font-size:12px;line-height:1.7;">Pedido <b>'+nfEsc(o.p.id)+'</b> · '+nfEsc(String(o.p.tipo||'').toUpperCase())+'<br>Pagamento: '+nfEsc(o.p.fat_forma||'—')+(o.p.fat_parcelas?' em '+nfEsc(String(o.p.fat_parcelas))+'x':'')+'<br>Natureza da operação, série e CFOP: definidos pelo Bling conforme a conta e a UF do cliente.<br>Impostos: calculados pelo Bling ao gerar a nota (ICMS, IPI, PIS, COFINS).</div>')+'</div>'
+     +fxCard('Itens',fxTab([['Código'],['Descrição'],['Qtd','right'],['Unitário','right'],['Total','right']],itens.map(x=>'<tr>'+fxTd(nfEsc(x.cod||''))+fxTd(nfEsc(x.nome||''))+fxTd(nfEsc(String(x.qty||'')),'right')+fxTd(fmtBRL(x.price||0),'right')+fxTd(fmtBRL(x.total||0),'right')+'</tr>'),640)+'<div style="text-align:right;font-weight:bold;margin-top:6px;">Total do pedido: '+fmtBRL(o.p.total)+'</div>')
+     +fxCard('Validação',o.v.map(x=>'<div style="font-size:12px;color:'+(x.ok?'#1F5C2E':'#B03A2E')+';">'+(x.ok?'✓':'✗')+' '+nfEsc(x.txt)+'</div>').join(''))
+     +fxCard('Emitir','<div style="font-size:12px;margin-bottom:8px;">Geração pelo sistema: <b style="color:'+(ativa?'#1F5C2E':'#B03A2E')+';">'+(ativa?'liberada':'bloqueada')+'</b>'+(CU?.role==='admin'?' · <a href="#" onclick="fxNfFlag('+(ativa?0:1)+');return false;">'+(ativa?'bloquear':'liberar')+'</a>':'')+'. A simulação confere tudo sem criar nada no Bling.</div>'
+       +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="bsm bsm-w" onclick="fxNfSimular(\''+nfEsc(o.p.id)+'\',true)">Simular emissão</button>'
+       +'<button class="btn-grn" style="padding:7px 14px;'+((ativa&&ok&&CU?.role==='admin')?'':'opacity:.45;cursor:not-allowed;')+'" '+((ativa&&ok&&CU?.role==='admin')?'onclick="if(confirm(\'Gerar a NF deste pedido no Bling? Depois disso a nota segue o fluxo do Bling.\'))fxNfSimular(\''+nfEsc(o.p.id)+'\',false)"':'disabled')+'>Gerar NF no Bling</button></div><div id="fx-nf-res" style="margin-top:8px;"></div>'); }
+  el.innerHTML=fxTit('Emissão de NF','Confira o que vai na nota e, quando estiver liberado, gere no Bling.',sel)+corpo;
+};
+
+/* ---------- Etapa 6: Contabilidade ---------- */
+function fxMesFechado(m){ return FX.cfg['fechamento_'+m]===1; }
+function fxDRE(mes){
+  const A=fxAtivos().filter(x=>x.status==='pago'&&fxData(x).slice(0,7)===mes), v=x=>fxN(lcValorEf(x));
+  const rec=A.filter(x=>x.tipo==='receita'), desp=A.filter(x=>x.tipo==='despesa');
+  const foraRec=rec.filter(x=>x.categoria==='aporte'), opRec=rec.filter(x=>x.categoria!=='aporte');
+  const foraDesp=desp.filter(x=>x.centro_custo==='8.2'||String(x.centro_custo||'').indexOf('9.')===0||x.categoria==='repasse'), opDesp=desp.filter(x=>!foraDesp.includes(x));
+  const soma=a=>a.reduce((s,x)=>s+v(x),0);
+  const porCanal=c=>soma(opRec.filter(x=>(x.canal||'')===c));
+  const grupos=(FX.centros||[]).filter(c=>!c.pai&&c.codigo!=='9').map(g=>({g,total:soma(opDesp.filter(x=>x.centro_custo&&(x.centro_custo===g.codigo||x.centro_custo.indexOf(g.codigo+'.')===0))),filhos:FX.centros.filter(f=>f.pai===g.codigo).map(f=>({f,total:soma(opDesp.filter(x=>x.centro_custo===f.codigo))})).filter(o=>o.total)})).filter(o=>o.total);
+  const semCentro=soma(opDesp.filter(x=>!x.centro_custo));
+  const R=soma(opRec), D=soma(opDesp);
+  return {R,D,res:R-D,b2b:porCanal('b2b'),b2c:porCanal('b2c'),outras:R-porCanal('b2b')-porCanal('b2c'),grupos,semCentro,aporte:soma(foraRec),retiradas:soma(foraDesp)};
+}
+FINX['fin-t-ctb-relat']=async el=>{
+  const mes=FX.mes, d=fxDRE(mes), pc=(a)=>d.R>0?' <span style="color:var(--txt-mid);font-weight:normal;">('+Math.round(a/d.R*100)+'%)</span>':'';
+  const meses=[]; { let [y,m]=mes.split('-').map(Number); for(let i=5;i>=0;i--){ const dt=new Date(y,m-1-i,1); meses.push(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')); } }
+  const hist=meses.map(mm=>{ const x=fxDRE(mm); return '<tr>'+fxTd(mm.split('-').reverse().join('/'))+fxTd(fmtBRL(x.R),'right')+fxTd(fmtBRL(x.D),'right')+fxTd('<b style="color:'+(x.res>=0?'#1F5C2E':'#B03A2E')+';">'+fmtBRL(x.res)+'</b>','right')+'</tr>'; });
+  const linhaG=d.grupos.map(o=>'<tr style="background:var(--sand);font-weight:bold;">'+fxTd(nfEsc(o.g.codigo+' · '+o.g.nome))+fxTd(fmtBRL(o.total)+pc(o.total),'right')+'</tr>'+o.filhos.map(f=>'<tr>'+fxTd('&nbsp;&nbsp;&nbsp;'+nfEsc(f.f.codigo+' · '+f.f.nome))+fxTd(fmtBRL(f.total),'right')+'</tr>').join('')).join('');
+  el.innerHTML=fxTit('Relatórios gerenciais','Resultado do mês por regime de caixa: o que entrou e saiu, organizado por canal e centro de custo.',fxMesCtl()+'<button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar CSV</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Receitas do mês',fmtBRL(d.R),'#1F5C2E')+fxKpi('Despesas do mês',fmtBRL(d.D),'#B03A2E')+fxKpi('Resultado de caixa',fmtBRL(d.res),d.res>=0?'#1F5C2E':'#B03A2E')+fxKpi('Despesas sem centro',fmtBRL(d.semCentro),d.semCentro?'#B03A2E':'#1F5C2E')+'</div>'
+   +'<div class="ft-grid">'+fxCard('Receitas por canal',fxTab([['Canal'],['Valor','right']],['<tr>'+fxTd('B2B')+fxTd(fmtBRL(d.b2b)+pc(d.b2b),'right')+'</tr>','<tr>'+fxTd('B2C')+fxTd(fmtBRL(d.b2c)+pc(d.b2c),'right')+'</tr>','<tr>'+fxTd('Sem canal (outras receitas)')+fxTd(fmtBRL(d.outras),'right')+'</tr>'],300))
+   +fxCard('Fora do resultado',fxTab([['Item'],['Valor','right']],['<tr>'+fxTd('Aportes de sócios')+fxTd(fmtBRL(d.aporte),'right')+'</tr>','<tr>'+fxTd('Retiradas, repasses e investimentos')+fxTd(fmtBRL(d.retiradas),'right')+'</tr>'],300))+'</div>'
+   +fxCard('Despesas por centro de custo',fxTab([['Centro'],['Valor','right']],[linhaG+(d.semCentro?'<tr>'+fxTd('<span style="color:#B03A2E;">Sem centro de custo</span>')+fxTd(fmtBRL(d.semCentro),'right')+'</tr>':'')],420))
+   +fxCard('Últimos 6 meses',fxTab([['Mês'],['Receitas','right'],['Despesas','right'],['Resultado','right']],hist,480))
+   +'<div style="font-size:11px;color:var(--txt-mid);">Regime de caixa: só entra o que já foi pago ou recebido, pela data do pagamento. Despesas ainda não têm canal; por isso o resultado por canal mostra só as receitas. Margem por marca e custo da mercadoria vendida entram quando o custo por garrafa for ligado aos pedidos.</div>';
+};
+function fxCsvDRE(){ const d=fxDRE(FX.mes), L=[['Linha','Valor'],['Receitas B2B',d.b2b],['Receitas B2C',d.b2c],['Outras receitas',d.outras],['Receitas total',d.R]];
+  d.grupos.forEach(o=>{ L.push([o.g.codigo+' '+o.g.nome,o.total]); o.filhos.forEach(f=>L.push(['   '+f.f.codigo+' '+f.f.nome,f.total])); });
+  L.push(['Sem centro',d.semCentro],['Despesas total',d.D],['Resultado de caixa',d.res],['Aportes (fora)',d.aporte],['Retiradas e investimentos (fora)',d.retiradas]); fxBaixar('resultado_'+FX.mes+'.csv',fxCSV(L)); }
+async function fxFechar(v){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  if(!confirm(v?'Fechar o mês '+FX.mes+'? Depois disso o pacote do contador é gerado deste fechamento.':'Reabrir o mês '+FX.mes+'?')) return;
+  try{ await dbCall('upsert','financeiro_config',{data:{chave:'fechamento_'+FX.mes,valor:v?1:0},onConflict:'chave'}); try{ audit('editar','Mês '+FX.mes+(v?' fechado':' reaberto'),'financeiro'); }catch(e){} fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-ctb-fechamento']=async el=>{
+  const mes=FX.mes, A=fxAtivos().filter(x=>fxData(x).slice(0,7)===mes), hoje=fxHoje(), fe=fxMesFechado(mes);
+  const itens=[
+    ['Despesas sem centro de custo',A.filter(x=>x.tipo==='despesa'&&!x.centro_custo).length,'Classifique em Regras de classificação'],
+    ['Lançamentos ainda a classificar',A.filter(x=>x.a_classificar).length,'Fila do extrato em Banco > Extrato e lançamentos'],
+    ['Classificações com baixa confiança para revisar',A.filter(x=>x.classif_conf==='baixa').length,'Revise em Regras de classificação'],
+    ['Parcelas vencidas e não pagas no mês',fxParcelas().filter(p=>p.st==='atrasado'&&(p.v||'').slice(0,7)===mes).length,'Veja Clientes em atraso'],
+    ['Despesas previstas sem pagamento no mês',A.filter(x=>x.tipo==='despesa'&&x.status!=='pago'&&(lcData10(x.data_vencimento)||'')<=hoje).length,'Confirme ou baixe em Pagar']
+  ];
+  const tot=itens.reduce((s,i)=>s+i[1],0);
+  el.innerHTML=fxTit('Fechamento do mês','Lista do que precisa estar em dia antes de fechar o mês e enviar ao contador.',fxMesCtl())
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Situação do mês',fe?'Fechado':'Aberto',fe?'#1F5C2E':'#B9770E')+fxKpi('Pendências',tot,tot?'#B03A2E':'#1F5C2E')+'</div>'
+   +fxTab([['Verificação'],['Pendentes','right'],['Onde resolver']],itens.map(i=>'<tr>'+fxTd((i[1]?'<span style="color:#B03A2E;">✗</span> ':'<span style="color:#1F5C2E;">✓</span> ')+nfEsc(i[0]))+fxTd(i[1],'right')+fxTd(nfEsc(i[2]))+'</tr>'),640)
+   +'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">'+(fxPode()?(fe?'<button class="bsm bsm-w" onclick="fxFechar(0)">Reabrir mês</button>':'<button class="btn-grn" style="padding:7px 14px;" onclick="fxFechar(1)">Fechar '+nfEsc(mes)+'</button>'):'')+'<button class="bsm bsm-w" onclick="showPage(\'fin-t-ctb-contador\')">Ir para Envio ao contador</button></div>'
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:8px;">Fechar o mês é um registro: nada é apagado e o mês pode ser reaberto.</div>';
+};
+async function fxSalvarDepara(cod,campo,val){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const cur=FX.depara[cod]||{}; const row={centro:cod,conta_contabil:cur.conta_contabil||null,conta_resultado:cur.conta_resultado||null,observacao:cur.observacao||null}; row[campo]=val||null;
+  try{ await dbCall('upsert','fin_depara_contador',{data:row,onConflict:'centro'}); FX.depara[cod]=row; showToast('Salvo',true); }catch(e){ showToast('Erro: '+e.message); }
+}
+function fxPacote(tipo){
+  const mes=FX.mes, A=fxAtivos().filter(x=>fxData(x).slice(0,7)===mes).sort((a,b)=>fxData(a).localeCompare(fxData(b)));
+  if(tipo==='estrutura'){ const L=[['Código','Centro de custo','Grupo','Tipo','Conta contábil','Conta de resultado','Observação']]; FX.centros.forEach(c=>{ const d=FX.depara[c.codigo]||{}; L.push([c.codigo,c.nome,c.pai||'',{D:'Direto',C:'Compartilhado',N:'Corporativo'}[c.tipo]||'',d.conta_contabil||'',d.conta_resultado||'',d.observacao||'']); }); fxBaixar('estrutura_centros_de_custo.csv',fxCSV(L)); return; }
+  const L=[['Data','Tipo','Descrição','Favorecido/cliente','Documento','Valor','Categoria','Centro de custo','Conta contábil','Canal','Marca','Processo de importação','Situação','Origem']];
+  A.forEach(x=>{ const d=FX.depara[x.centro_custo]||{}; L.push([chBR(fxData(x)),x.tipo,x.descricao||'',x.contraparte||'',x.documento||'',fxN(lcValorEf(x)),lcCatNome(x.categoria),x.centro_custo?fxNome(x.centro_custo):'',d.conta_contabil||'',(x.canal||'').toUpperCase(),x.marca||'',x.processo_id||'',x.status||'',LC_ORIG[x.origem]||x.origem||'']); });
+  fxBaixar('lancamentos_'+mes+'.csv',fxCSV(L));
+}
+FINX['fin-t-ctb-contador']=async el=>{
+  const mes=FX.mes, fe=fxMesFechado(mes), pode=fxPode();
+  const inp=(c,campo,val)=>pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:130px;" value="'+nfEsc(val||'')+'" onchange="fxSalvarDepara(\''+c+'\',\''+campo+'\',this.value)">':nfEsc(val||'—');
+  const rows=fxFolhas().map(c=>{ const d=FX.depara[c.codigo]||{}; return '<tr>'+fxTd(nfEsc(c.codigo+' · '+c.nome))+fxTd(inp(c.codigo,'conta_contabil',d.conta_contabil))+fxTd(inp(c.codigo,'conta_resultado',d.conta_resultado))+fxTd(inp(c.codigo,'observacao',d.observacao))+'</tr>'; });
+  const sem=fxFolhas().filter(c=>!(FX.depara[c.codigo]&&FX.depara[c.codigo].conta_contabil)).length;
+  el.innerHTML=fxTit('Envio ao contador','Estrutura de centros de custo, de-para com o plano do contador e pacote mensal de lançamentos.',fxMesCtl())
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Mês',fe?'Fechado':'Aberto',fe?'#1F5C2E':'#B9770E')+fxKpi('Centros sem conta contábil',sem,sem?'#B9770E':'#1F5C2E')+'</div>'
+   +fxCard('Pacote','<div style="font-size:12px;margin-bottom:8px;">'+(fe?'Mês fechado.':'O mês ainda está aberto: confira o Fechamento antes de enviar.')+' Os arquivos abrem direto no Excel.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-grn" style="padding:7px 14px;" onclick="fxPacote(\'lanc\')">Baixar lançamentos do mês</button><button class="bsm bsm-w" onclick="fxPacote(\'estrutura\')">Baixar estrutura de centros e de-para</button><button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar resultado do mês</button></div>')
+   +fxCard('De-para: centro de custo para a conta do contador','<div style="font-size:12px;margin-bottom:8px;">'+(pode?'Preencha com os códigos do plano do contador. Se ele não precisar de de-para, deixe em branco.':'Somente administrador e gerente de finanças editam.')+'</div>'+fxTab([['Centro de custo'],['Conta contábil'],['Conta de resultado'],['Observação']],rows,760));
+};
+
+const FXCAT_CENTRO={frete:'2.3',comissao:'3.2',imposto:'7.2',tarifa:'7.1',logistica:'2.1',compra:'1.5',pessoal:'6.1',custo_fixo:'6.2',repasse:'8.1',evento:'5.2',custo_variavel:'4.2'};
+function fxCentroPadrao(cat){ return FXCAT_CENTRO[cat]||null; }
+// Aplica as regras salvas (favorecido -> categoria, centro e canal) aos lançamentos recém-importados do extrato/boletos
+async function fxAplicarRegras(novos){
+  try{ await lcRegrasCarregar(); }catch(e){}
+  const agora=new Date().toISOString();
+  (novos||[]).forEach(r=>{ if(!r.a_classificar||!r.tipo) return; const rg=lcRegras[r.tipo+'|'+lcChave(r)]; if(!rg) return;
+    r.categoria=rg.categoria; r.canal=rg.canal||r.canal||null; r.centro_custo=rg.centro_custo||fxCentroPadrao(rg.categoria); r.classif_por='regra'; r.classif_conf='regra'; r.classif_em=agora; r.a_classificar=false; });
+}
+/* ---------- Pagar, Banco e Configurações ---------- */
+FINX['fin-t-fornec']=async el=>{
+  const D=fxAtivos().filter(x=>x.tipo==='despesa'&&x.categoria!=='repasse'&&x.categoria!=='imposto'), G={};
+  D.forEach(x=>{ const k=lcChave(x)||'—'; const g=G[k]=G[k]||{nome:x.contraparte||x.descricao||'—',n:0,v:0,meses:new Set(),cc:{},ult:''}; g.n++; g.v+=fxN(lcValorEf(x)); const d=fxData(x); if(d){ g.meses.add(d.slice(0,7)); if(d>g.ult) g.ult=d; } if(x.centro_custo) g.cc[x.centro_custo]=(g.cc[x.centro_custo]||0)+1; });
+  const L=Object.values(G).sort((a,b)=>b.v-a.v), rec=L.filter(g=>g.meses.size>=3);
+  const rows=L.map(g=>{ const top=Object.entries(g.cc).sort((a,b)=>b[1]-a[1])[0]; return '<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b>')+fxTd(top?nfEsc(fxNome(top[0])):'—')+fxTd(g.n,'right')+fxTd(fmtBRL(g.v),'right')+fxTd(fmtBRL(g.v/Math.max(1,g.meses.size)),'right')+fxTd(g.ult?cobFmtData(g.ult):'—')+fxTd(g.meses.size>=3?'<span style="color:#1F5C2E;font-weight:bold;">Recorrente ('+g.meses.size+' meses)</span>':'Eventual')+'</tr>'; });
+  el.innerHTML=fxTit('Fornecedores e custos fixos','Para quem a empresa paga, quanto, com que frequência e em qual centro de custo.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Fornecedores',L.length)+fxKpi('Recorrentes',rec.length)+fxKpi('Custo mensal recorrente',fmtBRL(rec.reduce((s,g)=>s+g.v/Math.max(1,g.meses.size),0)))+fxKpi('Total pago',fmtBRL(L.reduce((s,g)=>s+g.v,0)))+'</div>'
+   +fxTab([['Fornecedor'],['Centro mais usado'],['Lanç.','right'],['Total','right'],['Média por mês ativo','right'],['Último'],['Frequência']],rows,900)
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Montado a partir dos lançamentos já classificados. Recorrente = apareceu em 3 meses ou mais. Impostos e retiradas de sócios ficam fora.</div>';
+};
+FINX['fin-t-concil']=async el=>{
+  const A=fxAtivos(), ext=A.filter(x=>x.origem==='c6_extrato'), hoje=fxHoje();
+  const recs=ext.filter(x=>x.tipo==='receita'&&!x.conciliado), prev=fxParcelas().filter(p=>p.st!=='pago');
+  const pares=[]; recs.forEach(r=>{ const rv=fxN(lcValorEf(r)), c=prev.filter(p=>Math.abs(p.valor-rv)<=1.0&&String(r.contraparte||'').toLowerCase().split(' ')[0]&&String(p.x.contraparte||'').toLowerCase().includes(String(r.contraparte||'').toLowerCase().split(' ')[0])); if(c.length===1) pares.push({r,p:c[0]}); });
+  const rows=pares.map(o=>'<tr>'+fxTd(nfEsc(o.r.contraparte||''))+fxTd(cobFmtData(fxData(o.r)))+fxTd(fmtBRL(lcValorEf(o.r)),'right')+fxTd(nfEsc((o.p.x.pedido_id||'')+' · parcela '+(o.p.x.parcela||''))+'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(o.p.x.contraparte||'')+' · vence '+cobFmtData(o.p.v)+'</div>')+fxTd(fmtBRL(o.p.valor),'right')+'</tr>');
+  el.innerHTML=fxTit('Conciliação automática','Cruza o extrato do C6 com as parcelas dos pedidos e as despesas lançadas.','<button class="bsm bsm-w" onclick="showPage(\'fin-lanc\')">Abrir Extrato e lançamentos</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Linhas do extrato',ext.length)+fxKpi('Conciliadas',ext.filter(x=>x.conciliado).length,'#1F5C2E')+fxKpi('Créditos sem par',recs.length,recs.length?'#B9770E':'#1F5C2E')+fxKpi('Pares sugeridos',pares.length)+'</div>'
+   +fxCard('Pares sugeridos: crédito do extrato × parcela do pedido','<div style="font-size:12px;margin-bottom:8px;">Mesmo valor (até R$ 1) e o primeiro nome do favorecido igual ao do cliente. A baixa é feita na tela de Lançamentos, em Conciliar atrasados.</div>'+fxTab([['Favorecido no extrato'],['Data'],['Valor','right'],['Parcela do pedido'],['Valor da parcela','right']],rows,820))
+   +'<div style="padding:10px 12px;background:#FFF1D0;border-radius:8px;font-size:12px;color:#7A5200;">Hoje o extrato entra por arquivo. Quando a API do C6 for conectada, a leitura passa a ser diária e a conciliação roda sozinha com estas mesmas regras.</div>';
+};
+FINX['fin-t-boleto']=async el=>{
+  const hoje=fxHoje(), B=fxAtivos().filter(x=>x.origem==='c6_boleto'), P=fxParcelas().filter(p=>p.st!=='pago');
+  const st=x=>x.status==='pago'?'pago':((lcData10(x.data_vencimento)||'')<hoje?'atrasado':'a_vencer');
+  const rows=B.sort((a,b)=>(lcData10(b.data_vencimento)||'').localeCompare(lcData10(a.data_vencimento)||'')).slice(0,80).map(x=>{ const s=st(x); return '<tr>'+fxTd(nfEsc(x.numero_boleto||x.descricao||''))+fxTd(nfEsc(x.contraparte||'—'))+fxTd(cobFmtData(x.data_vencimento))+fxTd(fmtBRL(x.valor),'right')+fxTd(s==='pago'?'<span style="color:#1F5C2E;font-weight:bold;">Pago'+(x.data_pagamento?' em '+cobFmtData(x.data_pagamento):'')+'</span>':(s==='atrasado'?'<span style="color:#B03A2E;font-weight:bold;">Vencido</span>':'A vencer'))+'</tr>'; });
+  el.innerHTML=fxTit('Boletos','Boletos do C6 já emitidos e o que falta emitir.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Boletos no sistema',B.length)+fxKpi('Pagos',B.filter(x=>st(x)==='pago').length,'#1F5C2E')+fxKpi('A vencer',B.filter(x=>st(x)==='a_vencer').length)+fxKpi('Vencidos',B.filter(x=>st(x)==='atrasado').length,'#B03A2E')+fxKpi('Parcelas sem pagamento',P.length)+'</div>'
+   +fxCard('Últimos boletos (80 mais recentes)',fxTab([['Boleto'],['Cliente'],['Vencimento'],['Valor','right'],['Situação']],rows,700))
+   +'<div style="padding:10px 12px;background:#FFF1D0;border-radius:8px;font-size:12px;color:#7A5200;">Os boletos hoje são emitidos no C6 e entram no sistema pelo arquivo. A emissão pelo sistema, com registro, 2ª via e cancelamento, liga quando a API do C6 for conectada. As '+P.length+' parcelas em aberto já estão prontas para receber boleto.</div>';
+};
+FINX['fin-t-link']=async el=>{
+  const P=fxParcelas().filter(p=>p.st!=='pago'&&(p.x.canal||'')==='b2c');
+  const rows=P.map(p=>'<tr>'+fxTd(nfEsc(p.x.pedido_id||''))+fxTd(nfEsc(p.x.contraparte||'—'))+fxTd(p.v?cobFmtData(p.v):'—')+fxTd(fmtBRL(p.valor),'right')+fxTd(fxStLabel(p))+'</tr>');
+  el.innerHTML=fxTit('Links de pagamento','Cobranças B2C em aberto que podem receber link de Pix ou cartão.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Parcelas B2C em aberto',P.length)+fxKpi('Valor em aberto',fmtBRL(P.reduce((s,p)=>s+p.valor,0)))+'</div>'
+   +fxTab([['Pedido'],['Cliente'],['Vencimento'],['Valor','right'],['Situação']],rows,640)
+   +'<div style="margin-top:10px;padding:10px 12px;background:#FFF1D0;border-radius:8px;font-size:12px;color:#7A5200;">A geração do link e o envio ao cliente ligam junto com a API do C6. A lista acima é a fila que será atendida.</div>';
+};
+FINX['fin-t-cfg-alcadas']=async el=>{
+  try{ await finCarregarAlcadaPag(); }catch(e){}
+  const pode=CU?.role==='admin', pend=fxAtivos().filter(x=>x.tipo==='despesa'&&x.status==='previsto'&&fxN(lcValorEf(x))>=FIN_ALCADA_PAG);
+  el.innerHTML=fxTit('Alçadas e aprovação','A partir de que valor um pagamento precisa de aprovação do administrador.')
+   +fxCard('Alçada de pagamentos','<div style="font-size:12px;margin-bottom:8px;">Pagamentos a partir de <b>'+fmtBRL(FIN_ALCADA_PAG)+'</b> precisam de aprovação do administrador, uma vez ao dia.</div>'
+     +(pode?'<div style="display:flex;gap:8px;align-items:center;"><input class="lf" id="fx-alc" type="number" min="0" step="1" value="'+FIN_ALCADA_PAG+'" style="width:120px;margin:0;"><button class="bsm bsm-w" onclick="fxSalvarAlcada()">Salvar</button></div>':'<div style="font-size:11px;color:var(--txt-mid);">Somente o administrador altera.</div>'))
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Despesas previstas acima da alçada',pend.length)+fxKpi('Valor',fmtBRL(pend.reduce((s,x)=>s+fxN(x.valor),0)))+'</div>'
+   +'<button class="bsm bsm-w" onclick="showPage(\'fin-pagamentos\')">Ir para Aprovar e pagar</button>';
+};
+async function fxSalvarAlcada(){ const n=parseFloat((document.getElementById('fx-alc')||{}).value); if(isNaN(n)||n<0){ showToast('Informe um valor válido'); return; }
+  try{ await dbCall('upsert','config_sistema',{data:{chave:'alcada_pagamentos',valor:JSON.stringify({valor:n,frequencia:'diaria'}),updated_at:new Date().toISOString()},onConflict:'chave'}); FIN_ALCADA_PAG=n; try{ audit('editar','Alçada de pagamentos: R$'+n,'financeiro'); }catch(e){} showToast('Alçada salva',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); } }
+FINX['fin-t-cfg-naturezas']=async el=>{
+  el.innerHTML=fxTit('Naturezas e CFOP','Naturezas de operação cadastradas no Bling, usadas na emissão de NF.')+'<div id="fx-nat" style="font-size:12px;color:var(--txt-mid);">Consultando o Bling…</div>';
+  try{ const r=await fetch(VERCEL_URL+'/api/bling-nf?modo=naturezas'), j=await r.json(); if(!r.ok) throw new Error(j.error||'erro');
+    const rows=(j.naturezas||[]).map(n=>'<tr>'+fxTd(nfEsc(n.id))+fxTd(nfEsc(n.descricao||''))+fxTd(nfEsc(n.situacao||''))+fxTd(n.padrao?'Padrão':'')+'</tr>');
+    document.getElementById('fx-nat').outerHTML=fxTab([['Código no Bling'],['Natureza'],['Situação'],['']],rows,560)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">O CFOP é definido pelo Bling conforme a natureza e a UF do cliente. A API não permite alterar impostos de cada item.</div>';
+  }catch(e){ const n=document.getElementById('fx-nat'); if(n) n.innerHTML='<span style="color:#B03A2E;">Não foi possível ler as naturezas agora: '+nfEsc(e.message)+'</span>'; }
+};
+</script>
 </body>
 </html>
