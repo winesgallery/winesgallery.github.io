@@ -549,6 +549,9 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
       <div class="ni" id="mod-area-fin-banco" onclick="modArea('fin','banco')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7"/></svg>Banco
       </div>
+      <div class="ni" id="mod-area-fin-custos" onclick="modArea('fin','custos')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Custos e margem
+      </div>
       <div class="ni" id="mod-area-fin-contab" onclick="modArea('fin','contab')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5z"/><path d="M4 19.5V22h16"/></svg>Contabilidade
       </div>
@@ -1659,6 +1662,15 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
     <div class="page" id="page-fin-t-ctb-plano"><div id="ft-fin-t-ctb-plano"></div></div>
     <div class="page" id="page-fin-t-ctb-cc"><div id="ft-fin-t-ctb-cc"></div></div>
     <div class="page" id="page-fin-t-ctb-regras"><div id="ft-fin-t-ctb-regras"></div></div>
+    <div class="page" id="page-fin-t-caixa"><div id="ft-fin-t-caixa"></div></div>
+    <div class="page" id="page-fin-t-bl"><div id="ft-fin-t-bl"></div></div>
+    <div class="page" id="page-fin-t-d-contas"><div id="ft-fin-t-d-contas"></div></div>
+    <div class="page" id="page-fin-t-d-comissoes"><div id="ft-fin-t-d-comissoes"></div></div>
+    <div class="page" id="page-fin-t-imp"><div id="ft-fin-t-imp"></div></div>
+    <div class="page" id="page-fin-t-ant"><div id="ft-fin-t-ant"></div></div>
+    <div class="page" id="page-fin-t-soc"><div id="ft-fin-t-soc"></div></div>
+    <div class="page" id="page-fin-t-cm-imp"><div id="ft-fin-t-cm-imp"></div></div>
+    <div class="page" id="page-fin-t-cm-margem"><div id="ft-fin-t-cm-margem"></div></div>
     <div class="page" id="page-fin-t-ctb-rotulos"><div id="ft-fin-t-ctb-rotulos"></div></div>
     <div class="page" id="page-fin-t-ctb-fechamento"><div id="ft-fin-t-ctb-fechamento"></div></div>
     <div class="page" id="page-fin-t-ctb-contador"><div id="ft-fin-t-ctb-contador"></div></div>
@@ -6580,7 +6592,16 @@ const MENUS_ADM=[
   {key:'fin-t-concil', label:'Financeiro — Conciliação automática', defaultGerente:false},
   {key:'fin-t-ctb-plano', label:'Financeiro — Plano de contas', defaultGerente:false},
   {key:'fin-t-ctb-cc', label:'Financeiro — Centros de custo', defaultGerente:false},
-  {key:'fin-t-ctb-regras', label:'Financeiro — Regras de classificação', defaultGerente:false},
+  {key:'fin-t-ctb-regras', label:'Financeiro — Classificar o extrato', defaultGerente:false},
+  {key:'fin-t-caixa', label:'Financeiro — Caixa', defaultGerente:false},
+  {key:'fin-t-bl', label:'Financeiro — Boletos e links', defaultGerente:false},
+  {key:'fin-t-d-contas', label:'Financeiro — Contas a pagar', defaultGerente:false},
+  {key:'fin-t-d-comissoes', label:'Financeiro — Comissões a pagar', defaultGerente:false},
+  {key:'fin-t-imp', label:'Financeiro — Impostos e obrigações', defaultGerente:false},
+  {key:'fin-t-ant', label:'Financeiro — Antecipações de recebíveis', defaultGerente:false},
+  {key:'fin-t-soc', label:'Financeiro — Aportes e retiradas', defaultGerente:false},
+  {key:'fin-t-cm-imp', label:'Financeiro — Custos e margem — Importações', defaultGerente:false},
+  {key:'fin-t-cm-margem', label:'Financeiro — Custos e margem — Margem', defaultGerente:false},
   {key:'fin-t-ctb-rotulos', label:'Financeiro — Rótulos', defaultGerente:false},
   {key:'fin-t-ctb-fechamento', label:'Financeiro — Fechamento do mês', defaultGerente:false},
   {key:'fin-t-ctb-contador', label:'Financeiro — Envio ao contador', defaultGerente:false},
@@ -6597,7 +6618,8 @@ let permissoesCache={};
 function menuPermitido(k){
   if(CU?.role==='admin')return true;
   const g=CU?.role==='gerente'||CU?.role==='coordenador';
-  if(String(k).indexOf('fin-t-ctb-')===0||String(k).indexOf('fin-t-cfg-')===0){ return ehFin()||permissoesCache[CU?.user]?.[k]===true; }
+  if(k==='fin-t-ant'||k==='fin-t-soc'){ return CU?.categoria==='fin_gerente'||permissoesCache[CU?.user]?.[k]===true; }
+  if(/^fin-t-(ctb|cfg|cm)-/.test(String(k))||k==='fin-t-imp'||k==='fin-t-d-comissoes'){ return ehFin()||permissoesCache[CU?.user]?.[k]===true; }
   if((String(k).indexOf('fin-t-')===0||k==='fin-nf'||k==='fin-cobranca'||k==='fin-frete'||k==='fin-pagamentos'||k==='fin-lanc'||k==='fin-hoje')&&(ehGerAdm()||ehFin()))return true;
   if(k==='docs-vendedor'&&ehGerAdm())return true;
   if((k==='log-envios'||k==='log-dash')&&(ehGerAdm()||ehFin()||CU?.categoria==='log_analista'))return true;
@@ -6608,7 +6630,7 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
-const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-dashboard", "Dashboard"], ["fin-receitas", "Fluxo de caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "Fila e validação"], ["fin-t-nf-emitir", "Emissão de NF"], ["fin-t-boleto", "Boletos"], ["fin-t-link", "Links de pagamento"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-pag-pedido", "Pagamentos dos pedidos"], ["fin-t-atraso", "Em atraso"], ["fin-cobranca", "Cobrança"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-despesas", "Lançar e contas a pagar"], ["fin-t-fornec", "Fornecedores e custos fixos"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-frete", "Frete a conciliar"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato e lançamentos"], ["fin-t-concil", "Conciliação automática"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-plano", "Plano de contas"], ["fin-t-ctb-cc", "Centros de custo"], ["fin-t-ctb-regras", "Regras de classificação"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-ctb-fechamento", "Fechamento do mês"], ["fin-t-ctb-contador", "Envio ao contador"], ["fin-t-ctb-relat", "Relatórios"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-emitir", "Emitir NF"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
 let MOD_ON=null, MOD_VOLTAR='dash';
 function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
 function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
@@ -8334,7 +8356,9 @@ async function tpExcluir(id){
   try{ await dbCall('update','documentos_comerciais',{data:{ativo:false},filters:{id}}); await tpLogar('excluido',d,'Removido da visualização dos usuários'); try{ audit('editar','Documento comercial removido: '+d.titulo); }catch(e){} showToast('Documento removido',true); renderTabPol(); }
   catch(e){ showToast('Erro: '+e.message); }
 }
+const FIN_ALIAS={'fin-despesas':'fin-t-d-contas','fin-dashboard':'fin-t-caixa','fin-receitas':'fin-t-caixa','fin-cobranca':'fin-t-atraso','fin-frete':'fin-t-d-contas','fin-t-boleto':'fin-t-bl','fin-t-link':'fin-t-bl','fin-t-ctb-contador':'fin-t-ctb-fechamento'};
 function showPage(name){
+  if(FIN_ALIAS[name]) name=FIN_ALIAS[name];
   try{ modSync(name); }catch(e){}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
@@ -20026,14 +20050,15 @@ function fxCSV(linhas){ return '﻿'+linhas.map(r=>r.map(c=>{ const s=c==null?''
 function fxBaixar(nome,texto){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([texto],{type:'text/csv;charset=utf-8'})); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
 async function fxCarregar(){
   const q=async(t,o)=>{ try{ return (await dbCall('select',t,o))||[]; }catch(e){ return []; } };
-  const [c,o,p,l,d,cf,rot,pr,mar,ped]=await Promise.all([q('fin_centros_custo',{select:'*',order:'ordem.asc'}),q('fin_orcamento',{select:'*'}),q('fin_processos_importacao',{select:'*',order:'id.asc'}),q('financeiro_import_lotes',{select:'*'}),q('fin_depara_contador',{select:'*'}),q('financeiro_config',{select:'*'}),q('fin_rotulos',{select:'*',order:'nome.asc'}),q('fin_pedido_rotulo',{select:'*'}),q('fin_marcas',{select:'*'}),q('pedidos',{select:'id,created_at,fat_data,excluido'})]);
+  const [c,o,p,l,d,cf,rot,pr,mar,ped,ant,antop,obr,soc]=await Promise.all([q('fin_centros_custo',{select:'*',order:'ordem.asc'}),q('fin_orcamento',{select:'*'}),q('fin_processos_importacao',{select:'*',order:'id.asc'}),q('financeiro_import_lotes',{select:'*'}),q('fin_depara_contador',{select:'*'}),q('financeiro_config',{select:'*'}),q('fin_rotulos',{select:'*',order:'nome.asc'}),q('fin_pedido_rotulo',{select:'*'}),q('fin_marcas',{select:'*'}),q('pedidos',{select:'id,created_at,fat_data,excluido'}),q('fin_antecipadoras',{select:'*',order:'parceiro.asc'}),q('fin_antecipacoes',{select:'*',order:'data.desc'}),q('fin_obrigacoes',{select:'*',order:'vencimento.asc'}),q('fin_socios',{select:'*',order:'nome.asc'})]);
   FX.centros=c; FX.orc={}; o.forEach(x=>{ FX.orc[x.centro+'|'+x.mes]=Number(x.valor)||0; }); FX.proc=p; FX.lotes=l.filter(x=>!x.excluido);
   FX.depara={}; d.forEach(x=>{ FX.depara[x.centro]=x; }); FX.cfg={}; cf.forEach(x=>{ FX.cfg[x.chave]=Number(x.valor); });
   FX.rotulos=rot; FX.pedRot=pr; FX.marcas=mar.filter(x=>x.ativo!==false).map(x=>x.nome); FX.pedDatas={}; ped.forEach(x=>{ FX.pedDatas[x.id]=String(x.fat_data||x.created_at||'').slice(0,7); });
+  FX.antecipadoras=ant; FX.antecipacoes=antop; FX.obrig=obr; FX.socios=soc;
   await lcCarregar();
 }
 async function fxRodar(name,el){
-  FX.atual=name; FX.el=el; if(!FX.mes) FX.mes=fxMesHoje();
+  fxDevolver(); FX.atual=name; FX.el=el; if(!FX.mes) FX.mes=fxMesHoje();
   if(!el.innerHTML) el.innerHTML='<div style="padding:20px;color:var(--txt-mid);">Carregando…</div>';
   try{ await fxCarregar(); await FINX[name](el); }
   catch(e){ el.innerHTML='<div style="padding:20px;color:var(--red);">Erro ao carregar: '+nfEsc(e.message)+'</div>'; }
@@ -20073,7 +20098,7 @@ FINX['fin-t-ctb-cc']=async el=>{
   const lotes=FX.proc.map(p=>{ const l=FX.lotes.find(x=>x.id===p.lote_id), c=l?fxCustoLote(l):{inv:0,extra:0,total:0}, q=l?fxN(l.qtd_garrafas):0;
     return '<tr>'+fxTd('<b>'+nfEsc(p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(p.descricao||'')+'</div>')+fxTd(l?cobFmtData(l.data_chegada):'—')+fxTd(fmtBRL(c.inv),'right')+fxTd(fmtBRL(c.extra),'right')+fxTd('<b>'+fmtBRL(c.total)+'</b>','right')+fxTd(q?fmtBRL(c.total/q):'—','right')+fxTd(q?(q).toLocaleString('pt-BR'):'','right')+'</tr>'; });
   const sem=fxAtivos().filter(x=>x.tipo==='despesa'&&x.centro_custo==='1.1'&&!x.processo_id).reduce((s,x)=>s+fxN(lcValorEf(x)),0);
-  el.innerHTML=fxTit('Centros de custo','Onde cada gasto nasce, quem responde por ele e quanto já foi usado do orçamento.',fxMesCtl())
+  el.innerHTML=fxTit('Centros de custo e orçamento','Onde cada gasto nasce, quem responde por ele e quanto já foi usado do orçamento.',fxMesCtl())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Gasto no mês',fmtBRL(totR))+fxKpi('Orçamento do mês',fmtBRL(totO))+fxKpi('Usado',totO>0?Math.round(totR/totO*100)+'%':'—')+'</div>'
    +fxTab([['Centro'],['Tipo'],['Responsável'],['Orçamento do mês','right'],['Realizado no mês','right'],['% usado','right'],['Realizado no ano','right'],['Lanç.','right']],linhas,900)
    +'<div style="font-size:11px;color:var(--txt-mid);margin:6px 0 14px;">'+(pode?'Responsável e orçamento podem ser editados aqui (orçamento vale para o mês escolhido). ':'Somente administrador e gerente de finanças editam. ')+'Gasto = despesas já pagas e classificadas no centro, pela data do pagamento.</div>'
@@ -20108,7 +20133,7 @@ FINX['fin-t-ctb-regras']=async el=>{
   const rv=G.map((g,i)=>'<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+g.itens.length+' lançamento(s)</div>')+fxTd(g.tipo==='receita'?'▲ Receita':'▼ Despesa')+fxTd(fmtBRL(g.total),'right')+fxTd(nfEsc(lcCatNome(g.itens[0].categoria)))
     +fxTd(g.tipo==='despesa'?'<select id="fx-rv-'+i+'" style="font-size:11px;max-width:230px;">'+fxOptCentros(g.itens[0].centro_custo)+'</select>':'<select id="fx-rv-'+i+'" style="display:none;"></select>—')+fxTd('<button class="bsm bsm-w" onclick="fxConfirmar('+i+')">Confirmar</button>')+'</tr>');
   const rg=regras.map(r=>'<tr>'+fxTd(nfEsc(r.chave))+fxTd(nfEsc(r.tipo))+fxTd(nfEsc(lcCatNome(r.categoria)))+fxTd(nfEsc((r.canal||'').toUpperCase()))+fxTd(r.centro_custo?nfEsc(fxNome(r.centro_custo)):'—')+fxTd(nfEsc(r.criado_por||''))+fxTd(fxPode()?'<button class="bsm bsm-w" onclick="fxApagarRegra(\''+nfEsc(r.chave).replace(/\\/g,'')+'\',\''+r.tipo+'\')">Apagar</button>':'')+'</tr>');
-  el.innerHTML=fxTit('Regras de classificação','Cada favorecido tem uma regra: lançamentos novos do extrato já entram com categoria, centro e canal.')
+  el.innerHTML=fxTit('Classificar o extrato','Revise o que o sistema classificou com pouca confiança. Cada favorecido tem uma regra: lançamentos novos do extrato já entram com categoria, centro e canal.')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Classificados pelo sistema',nCla)+fxKpi('Para revisar (baixa confiança)',nBx,nBx?'#B9770E':'#1F5C2E')+fxKpi('Ainda a classificar',nPend,nPend?'#B03A2E':'#1F5C2E')+fxKpi('Despesas sem centro',nSem,nSem?'#B03A2E':'#1F5C2E')+fxKpi('Regras cadastradas',regras.length)+'</div>'
    +fxCard('Revisar: classificações em que a confiança é baixa','<div style="font-size:12px;margin-bottom:8px;">São favorecidos que o sistema não conseguiu identificar com segurança (em geral pessoas físicas). Confirme ou troque o centro e clique em Confirmar: a regra é salva e vale para os próximos lançamentos.</div>'+fxTab([['Favorecido'],['Tipo'],['Total','right'],['Categoria'],['Centro de custo'],['']],rv,820))
    +fxCard('Regras cadastradas',fxTab([['Favorecido (chave)'],['Tipo'],['Categoria'],['Canal'],['Centro'],['Criada por'],['']],rg,820));
@@ -20118,8 +20143,8 @@ FINX['fin-t-ctb-plano']=async el=>{
   A.forEach(x=>{ const k=(x.tipo==='receita'?'r|':'d|')+(x.categoria||''); const o=por[k]=por[k]||{tipo:x.tipo,cat:x.categoria,n:0,v:0,cc:{}}; o.n++; o.v+=fxN(lcValorEf(x)); if(x.centro_custo) o.cc[x.centro_custo]=(o.cc[x.centro_custo]||0)+1; });
   const rows=Object.values(por).sort((a,b)=>a.tipo.localeCompare(b.tipo)||b.v-a.v).map(o=>{ const top=Object.entries(o.cc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]).join(', ');
     return '<tr>'+fxTd(o.tipo==='receita'?'▲ Receita':'▼ Despesa')+fxTd(nfEsc(todas[o.cat]||o.cat||'— sem categoria —'))+fxTd(o.n,'right')+fxTd(fmtBRL(o.v),'right')+fxTd(top?nfEsc(top):'—')+'</tr>'; });
-  el.innerHTML=fxTit('Plano de contas','Categorias usadas no sistema, quanto movimentam e em quais centros de custo aparecem. A conta contábil de cada centro é cadastrada em Envio ao contador.')
-   +fxTab([['Tipo'],['Categoria'],['Lanç.','right'],['Valor','right'],['Centros mais usados']],rows,640);
+  el.innerHTML=fxTit('Plano de contas e de-para','Categorias usadas no sistema, quanto movimentam e em quais centros aparecem; abaixo, a conta do contador de cada centro de custo.')
+   +fxTab([['Tipo'],['Categoria'],['Lanç.','right'],['Valor','right'],['Centros mais usados']],rows,640)+'<div style="height:12px;"></div>'+fxDeparaCard();
 };
 
 /* ---------- Etapa 2: Receber ---------- */
@@ -20137,24 +20162,24 @@ FINX['fin-t-pag-pedido']=async el=>{
   const soma=a=>a.reduce((s,p)=>s+p.valor,0);
   const rows=L.map(p=>'<tr>'+fxTd('<b>'+nfEsc(p.x.pedido_id||'—')+'</b>')+fxTd(nfEsc(p.x.contraparte||'—'))+fxTd(nfEsc(String(p.x.parcela||'')),'center')+fxTd(nfEsc((p.x.canal||'').toUpperCase()))+fxTd(p.v?cobFmtData(p.v):'—')+fxTd(fmtBRL(p.valor),'right')+fxTd(fxStLabel(p))+'</tr>');
   const sel=(id,opts,val)=>'<select class="lf" style="width:auto;margin:0;" onchange="FX.f.pp.'+id+'=this.value;fxRefresh()">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-  el.innerHTML=fxTit('Pagamentos dos pedidos','Cada parcela de cada pedido: quem já pagou, quem vai vencer e quem está atrasado.',
+  el.innerHTML=fxTit('Parcelas a receber','Cada parcela de cada pedido: quem já pagou, quem vai vencer e quem está atrasado.',
      sel('st',[['','Todos os status'],['pago','Pago'],['a_vencer','A vencer'],['atrasado','Atrasado']],f.st)+sel('canal',[['','B2B e B2C'],['b2b','B2B'],['b2c','B2C']],f.canal)+'<input class="lf" style="width:180px;margin:0;" placeholder="Cliente ou pedido" value="'+nfEsc(f.q)+'" onchange="FX.f.pp.q=this.value;fxRefresh()">')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Recebido',fmtBRL(soma(P.filter(p=>p.st==='pago'))),'#1F5C2E')+fxKpi('A vencer',fmtBRL(soma(P.filter(p=>p.st==='a_vencer'))))+fxKpi('Atrasado',fmtBRL(soma(P.filter(p=>p.st==='atrasado'))),'#B03A2E')+fxKpi('Parcelas',P.length)+'</div>'
    +fxTab([['Pedido'],['Cliente'],['Parcela','center'],['Canal'],['Vencimento'],['Valor','right'],['Situação']],rows,760)
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Situação vem dos lançamentos dos pedidos; a baixa é feita pela conciliação do extrato (Banco) ou manualmente em Lançamentos.</div>';
 };
-FINX['fin-t-atraso']=async el=>{
+async function fxAtrasoResumo(el){
   const P=fxParcelas().filter(p=>p.st==='atrasado'&&p.valor>0), G={};
   P.forEach(p=>{ const k=String(p.x.contraparte||'—'); (G[k]=G[k]||{nome:k,itens:[],canal:p.x.canal||''}).itens.push(p); });
   const L=Object.values(G).map(g=>Object.assign(g,{total:g.itens.reduce((s,p)=>s+p.valor,0),max:Math.max.apply(null,g.itens.map(p=>p.dias))})).sort((a,b)=>b.total-a.total); window._fxAt=L;
   const q=(FX.f.at.q||'').toLowerCase(), LL=q?L.filter(g=>g.nome.toLowerCase().includes(q)):L;
   const fx=(a,b)=>P.filter(p=>p.dias>=a&&p.dias<=b).reduce((s,p)=>s+p.valor,0);
   const rows=LL.map(g=>{ const i=L.indexOf(g); return '<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+g.itens.map(p=>nfEsc(p.x.pedido_id||'')+' p'+nfEsc(String(p.x.parcela||''))).join(' · ')+'</div>')+fxTd(nfEsc(g.canal.toUpperCase()))+fxTd(g.itens.length,'center')+fxTd(fmtBRL(g.total),'right')+fxTd('<span style="color:#B03A2E;font-weight:bold;">'+g.max+' d</span>','right')+fxTd('<button class="bsm bsm-w" onclick="fxCopiarCobranca('+i+')">Copiar mensagem</button>')+'</tr>'; });
-  el.innerHTML=fxTit('Clientes em atraso','Quem está com parcela vencida e não paga, do maior valor para o menor.','<input class="lf" style="width:200px;margin:0;" placeholder="Buscar cliente" value="'+nfEsc(FX.f.at.q)+'" onchange="FX.f.at.q=this.value;fxRefresh()"><button class="bsm bsm-w" onclick="showPage(\'fin-cobranca\')">Abrir Cobrança</button>')
+  el.innerHTML=fxTit('Clientes em atraso','Quem está com parcela vencida e não paga, do maior valor para o menor.','<input class="lf" style="width:200px;margin:0;" placeholder="Buscar cliente" value="'+nfEsc(FX.f.at.q)+'" onchange="FX.f.at.q=this.value;fxRefresh()">')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Total em atraso',fmtBRL(P.reduce((s,p)=>s+p.valor,0)),'#B03A2E')+fxKpi('Clientes',L.length)+fxKpi('1 a 15 dias',fmtBRL(fx(1,15)))+fxKpi('16 a 30 dias',fmtBRL(fx(16,30)))+fxKpi('31 a 60 dias',fmtBRL(fx(31,60)))+fxKpi('Mais de 60 dias',fmtBRL(fx(61,99999)),'#B03A2E')+'</div>'
    +fxTab([['Cliente'],['Canal'],['Parcelas','center'],['Em atraso','right'],['Maior atraso','right'],['']],rows,760)
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Cobrança é o trabalho de falar com o cliente (registro de contato, promessa de pagamento). Esta tela mostra quem cobrar e quanto.</div>';
-};
+}
 function fxCopiarCobranca(i){
   const g=(window._fxAt||[])[i]; if(!g) return;
   const txt='Olá! Aqui é do financeiro da Wine\'s Gallery. Identificamos '+g.itens.length+' parcela(s) em aberto no valor de '+fmtBRL(g.total)+' ('+g.itens.map(p=>'pedido '+(p.x.pedido_id||'')+', vencida em '+cobFmtData(p.v)+', '+fmtBRL(p.valor)).join('; ')+'). Poderia nos confirmar a previsão de pagamento? Se já pagou, por favor envie o comprovante. Obrigado!';
@@ -20185,7 +20210,7 @@ FINX['fin-t-nf-fila']=async el=>{
     return '<tr>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
       +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Pronta para emitir</span>')
       +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+'<button class="bsm bsm-w" onclick="FX.nfSel=\''+nfEsc(o.p.id)+'\';showPage(\'fin-t-nf-emitir\')">Conferir / emitir</button>')+'</tr>'; });
-  el.innerHTML=fxTit('Fila e validação de NF','Pedidos fechados que ainda não têm nota. Cada pedido é conferido antes de emitir.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar NFs no Bling</button>')
+  el.innerHTML=fxTit('A faturar','Pedidos fechados que ainda não têm nota. Cada pedido é conferido antes de emitir.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar NFs no Bling</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Aguardando NF',L.length)+fxKpi('Prontas para emitir',prontas,'#1F5C2E')+fxKpi('Com pendência',L.length-prontas,L.length-prontas?'#B9770E':'#1F5C2E')+'</div>'
    +fxTab([['Pedido'],['Cliente'],['Canal'],['Total','right'],['Validação'],['']],rows,860)
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">A validação confere cadastro, itens, valores e envio ao Bling. Os impostos (ICMS, IPI, PIS, COFINS) e o CFOP são calculados pelo Bling.</div>';
@@ -20244,7 +20269,7 @@ FINX['fin-t-ctb-relat']=async el=>{
   const meses=[]; { let [y,m]=mes.split('-').map(Number); for(let i=5;i>=0;i--){ const dt=new Date(y,m-1-i,1); meses.push(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')); } }
   const hist=meses.map(mm=>{ const x=fxDRE(mm); return '<tr>'+fxTd(mm.split('-').reverse().join('/'))+fxTd(fmtBRL(x.R),'right')+fxTd(fmtBRL(x.D),'right')+fxTd('<b style="color:'+(x.res>=0?'#1F5C2E':'#B03A2E')+';">'+fmtBRL(x.res)+'</b>','right')+'</tr>'; });
   const linhaG=d.grupos.map(o=>'<tr style="background:var(--sand);font-weight:bold;">'+fxTd(nfEsc(o.g.codigo+' · '+o.g.nome))+fxTd(fmtBRL(o.total)+pc(o.total),'right')+'</tr>'+o.filhos.map(f=>'<tr>'+fxTd('&nbsp;&nbsp;&nbsp;'+nfEsc(f.f.codigo+' · '+f.f.nome))+fxTd(fmtBRL(f.total),'right')+'</tr>').join('')).join('');
-  el.innerHTML=fxTit('Relatórios gerenciais','Resultado do mês por regime de caixa: o que entrou e saiu, organizado por canal e centro de custo.',fxMesCtl()+'<button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar CSV</button>')
+  el.innerHTML=fxTit('Resultado','Resultado do mês por regime de caixa: o que entrou e saiu, organizado por canal e centro de custo.',fxMesCtl()+'<button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar CSV</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Receitas do mês',fmtBRL(d.R),'#1F5C2E')+fxKpi('Despesas do mês',fmtBRL(d.D),'#B03A2E')+fxKpi('Resultado de caixa',fmtBRL(d.res),d.res>=0?'#1F5C2E':'#B03A2E')+fxKpi('Despesas sem centro',fmtBRL(d.semCentro),d.semCentro?'#B03A2E':'#1F5C2E')+'</div>'
    +'<div class="ft-grid">'+fxCard('Receitas por canal',fxTab([['Canal'],['Valor','right']],['<tr>'+fxTd('B2B')+fxTd(fmtBRL(d.b2b)+pc(d.b2b),'right')+'</tr>','<tr>'+fxTd('B2C')+fxTd(fmtBRL(d.b2c)+pc(d.b2c),'right')+'</tr>','<tr>'+fxTd('Sem canal (outras receitas)')+fxTd(fmtBRL(d.outras),'right')+'</tr>'],300))
    +fxCard('Fora do resultado',fxTab([['Item'],['Valor','right']],['<tr>'+fxTd('Aportes de sócios')+fxTd(fmtBRL(d.aporte),'right')+'</tr>','<tr>'+fxTd('Retiradas, repasses e investimentos')+fxTd(fmtBRL(d.retiradas),'right')+'</tr>'],300))+'</div>'
@@ -20255,12 +20280,199 @@ FINX['fin-t-ctb-relat']=async el=>{
 
 /* ---------- Rótulos: receita, frete e custos rateados por garrafa ---------- */
 FX.rotPer='todos';
+
+/* ============ Reorganização do Financeiro: hospedagem de telas antigas e telas novas ============ */
+const FXH={};
+function fxDevolver(){
+  Object.keys(FXH).forEach(id=>{ const pg=document.getElementById('page-'+id), o=FXH[id]; if(!pg) return;
+    if(o&&o.pai&&pg.parentNode!==o.pai){ o.pai.insertBefore(pg,(o.prox&&o.prox.parentNode===o.pai)?o.prox:null); }
+    pg.classList.remove('active'); pg.style.padding=''; pg.style.marginBottom=''; });
+}
+function fxHostar(el,id,titulo,sub){
+  const pg=document.getElementById('page-'+id); if(!pg) return null;
+  if(!FXH[id]) FXH[id]={pai:pg.parentNode,prox:pg.nextSibling};
+  if(pg.parentNode!==el) el.appendChild(pg);
+  pg.classList.add('active'); pg.style.padding='0'; pg.style.marginBottom='14px';
+  if(titulo!==undefined){ const t=pg.querySelector('.ptitle'); if(t) t.innerHTML=titulo; }
+  if(sub!==undefined){ const x=pg.querySelector('.psub'); if(x) x.textContent=sub; }
+  return pg;
+}
+function fxPilha(el,n){ fxDevolver(); el.innerHTML=''; const r=[]; for(let i=0;i<n;i++){ const d=document.createElement('div'); el.appendChild(d); r.push(d); } return r; }
+function fxVistaDesp(modo){
+  const m={contas:['fixos','outros','variaveis','armazenagem'],comissoes:['comissoes'],importacoes:['importacoes']}[modo]||['fixos'];
+  ['comissoes','fixos','outros','variaveis','armazenagem','importacoes'].forEach(t=>{ const b=document.getElementById('fdt-'+t); if(b) b.style.display=m.includes(t)?'':'none'; });
+  const b0=document.getElementById('fdt-comissoes'); if(b0&&b0.parentNode) b0.parentNode.style.display=m.length>1?'flex':'none';
+  setFinDespTab(m.includes(finDespTab)?finDespTab:m[0]);
+}
+FINX['fin-t-caixa']=async el=>{
+  const [a,b]=fxPilha(el,2);
+  fxHostar(a,'fin-dashboard','Caixa','Visão do mês: o que entrou, o que saiu e o que está previsto.'); fxHostar(b,'fin-receitas');
+  try{ renderFinDashboard(); }catch(e){ console.warn(e); } try{ renderFinReceitas(); }catch(e){ console.warn(e); }
+};
+FINX['fin-t-atraso']=async el=>{
+  const [a,b]=fxPilha(el,2); await fxAtrasoResumo(a);
+  fxHostar(b,'fin-cobranca','Cobrança','Boletos por parcela e confirmação de pagamento. Pix e cartão: o pedido só segue depois que o Financeiro confirma.'); try{ renderFinCob(); }catch(e){ console.warn(e); }
+};
+FINX['fin-t-bl']=async el=>{
+  const [a,b]=fxPilha(el,2); await FINX['fin-t-boleto'](a); b.style.marginTop='18px'; await FINX['fin-t-link'](b);
+};
+FINX['fin-t-d-contas']=async el=>{
+  const [a,b]=fxPilha(el,2);
+  fxHostar(a,'fin-despesas','Contas a pagar','Custos fixos, outros custos, custos variáveis por venda e armazenagem do mês. Comissões, importações e impostos têm abas próprias.');
+  try{ await renderFinDespesas(); fxVistaDesp('contas'); }catch(e){ console.warn(e); }
+  fxHostar(b,'fin-frete'); try{ renderFinFrete(); }catch(e){ console.warn(e); }
+};
+FINX['fin-t-d-comissoes']=async el=>{
+  const [a]=fxPilha(el,1); fxHostar(a,'fin-despesas','Comissões a pagar','Calculadas das vendas fechadas, no prazo de cada vendedor. As pagas pela folha já estão em Despesas fixas.');
+  try{ await renderFinDespesas(); fxVistaDesp('comissoes'); }catch(e){ console.warn(e); }
+};
+FINX['fin-t-cm-imp']=async el=>{
+  const [a]=fxPilha(el,1); fxHostar(a,'fin-despesas','Importações e custo da mercadoria','Processos de importação, custos e custo por garrafa.');
+  try{ await renderFinDespesas(); fxVistaDesp('importacoes'); }catch(e){ console.warn(e); }
+};
+FINX['fin-t-ctb-fechamento']=async el=>{
+  const [a,b]=fxPilha(el,2); await fxFechRender(a); b.style.marginTop='18px'; await FINX['fin-t-ctb-contador'](b);
+};
+
+/* ---------- Antecipações de recebíveis ---------- */
+function fxAntMatch(x){ const c=String(x.contraparte||x.descricao||'').toUpperCase(); return (FX.antecipadoras||[]).find(a=>a.chave&&c.indexOf(String(a.chave).toUpperCase())>=0); }
+async function fxAntSalvar(i,campo,val){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const a=FX.antecipadoras[i]; if(!a) return;
+  try{ await dbCall('upsert','fin_antecipadoras',{data:Object.assign({},a,{[campo]:(val||'').trim()||null}),onConflict:'parceiro'}); try{ audit('editar','Antecipadora '+a.parceiro+' · '+campo,'financeiro'); }catch(e){} showToast('Salvo',true); fxRefresh(); }
+  catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxAntNova(){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const n=(document.getElementById('ant-n-nome').value||'').trim(), ch=(document.getElementById('ant-n-chave').value||'').trim();
+  if(!n||!ch){ showToast('Informe o nome e o texto que aparece no extrato'); return; }
+  try{ await dbCall('upsert','fin_antecipadoras',{data:{parceiro:n,chave:ch},onConflict:'parceiro'}); showToast('Salvo',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxAntOp(){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  const par=g('ant-o-par'); if(!par){ showToast('Escolha a antecipadora'); return; }
+  const base=(FX.antecipadoras||[]).find(a=>a.parceiro===par)||{};
+  const d={parceiro:par,portador:g('ant-o-port').trim()||base.portador||null,tipo_portador:base.tipo_portador||null,data:g('ant-o-data')||null,valor_bruto:g('ant-o-bruto')?fxN(g('ant-o-bruto').replace(',','.')):null,valor_liquido:g('ant-o-liq')?fxN(g('ant-o-liq').replace(',','.')):null,vencimento:g('ant-o-venc')||null,obs:g('ant-o-obs').trim()||null,status:'aberta',criado_por:CU&&CU.user};
+  try{ await dbCall('insert','fin_antecipacoes',{data:d}); try{ audit('criar','Operação de antecipação com '+par,'financeiro'); }catch(e){} showToast('Operação registrada',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxAntLiquidar(id){
+  if(!fxPode()) return; if(!confirm('Marcar esta operação como liquidada?')) return;
+  try{ await dbCall('update','fin_antecipacoes',{data:{status:'liquidada'},filters:{id}}); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-ant']=async el=>{
+  const pode=fxPode(), AN=FX.antecipadoras||[], OP=FX.antecipacoes||[];
+  const pagos=fxAtivos().filter(x=>x.tipo==='despesa'&&fxAntMatch(x)), v=x=>fxN(lcValorEf(x));
+  const porPar={}; pagos.forEach(x=>{ const a=fxAntMatch(x); const o=porPar[a.parceiro]=porPar[a.parceiro]||{n:0,t:0}; o.n++; o.t+=v(x); });
+  const semPort=AN.filter(a=>!a.portador).length, abertas=OP.filter(o=>o.status==='aberta');
+  const inp=(i,c,val,w)=>pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:'+(w||150)+'px;" value="'+nfEsc(val||'')+'" onchange="fxAntSalvar('+i+',\''+c+'\',this.value)">':nfEsc(val||'—');
+  const tp=(i,val)=>pode?'<select class="lf" style="margin:0;padding:3px 6px;font-size:11px;" onchange="fxAntSalvar('+i+',\'tipo_portador\',this.value)"><option value="">—</option>'+[['wg','WG'],['cliente','Cliente'],['terceiro','Terceiro']].map(o=>'<option value="'+o[0]+'"'+(val===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>':nfEsc(val||'—');
+  const linhasA=AN.map((a,i)=>{ const o=porPar[a.parceiro]||{n:0,t:0}; return '<tr>'+fxTd('<b>'+nfEsc(a.parceiro)+'</b>')+fxTd(inp(i,'chave',a.chave,130))+fxTd(inp(i,'portador',a.portador,150)+(a.portador?'':' <span style="color:#B9770E;font-size:10px;">a definir</span>'))+fxTd(tp(i,a.tipo_portador))+fxTd(String(o.n),'right')+fxTd(fmtBRL(o.t),'right')+fxTd(inp(i,'obs',a.obs,220))+'</tr>'; });
+  const linhasO=OP.map(o=>'<tr>'+fxTd(nfEsc(o.data||'—'))+fxTd(nfEsc(o.parceiro))+fxTd(nfEsc(o.portador||'—'))+fxTd(o.valor_bruto!=null?fmtBRL(fxN(o.valor_bruto)):'—','right')+fxTd(o.valor_liquido!=null?fmtBRL(fxN(o.valor_liquido)):'—','right')+fxTd(nfEsc(o.vencimento||'—'))+fxTd(o.status==='aberta'?'<span style="color:#B9770E;font-weight:bold;">Aberta</span>':'Liquidada')+fxTd(nfEsc(o.obs||''))+fxTd(pode&&o.status==='aberta'?'<button class="bsm bsm-w" onclick="fxAntLiquidar(\''+o.id+'\')">Liquidar</button>':'')+'</tr>');
+  const linhasP=pagos.sort((a,b)=>fxData(b).localeCompare(fxData(a))).slice(0,40).map(x=>{ const a=fxAntMatch(x); return '<tr>'+fxTd(fxData(x))+fxTd(nfEsc(a.parceiro))+fxTd(nfEsc(a.portador||'a definir'))+fxTd(nfEsc((LC_CAT_DESP[x.categoria]||x.categoria||'—')+(x.centro_custo?' · '+x.centro_custo:'')))+fxTd(fmtBRL(v(x)),'right')+'</tr>'; });
+  const form=pode?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><select id="ant-o-par" class="lf" style="margin:0;width:auto;"><option value="">Antecipadora…</option>'+AN.map(a=>'<option>'+nfEsc(a.parceiro)+'</option>').join('')+'</select><input id="ant-o-port" class="lf" style="margin:0;width:150px;" placeholder="Portador da dívida"><input id="ant-o-data" type="date" class="lf" style="margin:0;width:auto;"><input id="ant-o-bruto" class="lf" style="margin:0;width:100px;" placeholder="Valor bruto"><input id="ant-o-liq" class="lf" style="margin:0;width:100px;" placeholder="Valor líquido"><input id="ant-o-venc" type="date" class="lf" style="margin:0;width:auto;" title="Vencimento"><input id="ant-o-obs" class="lf" style="margin:0;width:180px;" placeholder="Observação"><button class="btn-grn" style="padding:6px 12px;" onclick="fxAntOp()">Registrar operação</button></div>':'';
+  const formN=pode?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"><input id="ant-n-nome" class="lf" style="margin:0;width:160px;" placeholder="Nome da antecipadora"><input id="ant-n-chave" class="lf" style="margin:0;width:200px;" placeholder="Texto que aparece no extrato"><button class="bsm bsm-w" onclick="fxAntNova()">Adicionar</button></div>':'';
+  el.innerHTML=fxTit('Antecipações de recebíveis','Quem antecipa, quanto a empresa já pagou a elas e quem é o portador da dívida (quem responde por ela).')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Pago às antecipadoras',fmtBRL(pagos.reduce((s,x)=>s+v(x),0)))+fxKpi('Pagamentos no extrato',String(pagos.length))+fxKpi('Operações abertas',String(abertas.length))+fxKpi('Sem portador definido',String(semPort),semPort?'#B9770E':'#1F5C2E')+'</div>'
+   +fxCard('Antecipadoras e portador da dívida',fxTab([['Antecipadora'],['Texto no extrato'],['Portador da dívida'],['Tipo'],['Pagamentos','right'],['Total pago','right'],['Observação']],linhasA,980)+formN)
+   +fxCard('Operações',fxTab([['Data'],['Antecipadora'],['Portador'],['Bruto','right'],['Líquido','right'],['Vencimento'],['Situação'],['Observação'],['']],linhasO,980)+form)
+   +fxCard('Pagamentos encontrados no extrato (últimos 40)',fxTab([['Data'],['Antecipadora'],['Portador'],['Classificação'],['Valor','right']],linhasP,640))
+   +'<div style="font-size:11px;color:var(--txt-mid);">Os pagamentos vêm do extrato: todo lançamento cujo favorecido contém o texto cadastrado. O portador é informado por você; o sistema não deduz. Pagamentos de antecipadora ligados a frete seguem classificados como frete.</div>';
+};
+
+/* ---------- Aportes e retiradas de sócios ---------- */
+function fxSocMov(){
+  return fxAtivos().filter(x=>(x.tipo==='receita'&&x.categoria==='aporte')||(x.tipo==='despesa'&&(x.categoria==='repasse'||String(x.centro_custo||'').indexOf('8.')===0))).map(x=>{
+    const ap=x.tipo==='receita'; const c=String(x.contraparte||'').toUpperCase();
+    const sm=(FX.socios||[]).find(s=>s.chave&&c.indexOf(String(s.chave).toUpperCase())>=0);
+    return {x,ap,socio:x.socio||(sm?sm.nome:''),v:fxN(lcValorEf(x))};
+  });
+}
+async function fxSocDe(id,sel){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  let n=sel.value;
+  if(n==='__novo'){ n=(prompt('Nome do sócio:')||'').trim(); if(!n){ fxRefresh(); return; } try{ await dbCall('upsert','fin_socios',{data:{nome:n,ativo:true},onConflict:'nome'}); }catch(e){ showToast('Erro: '+e.message); return; } }
+  try{ await dbCall('update','lancamentos',{data:{socio:n||null},filters:{id}}); try{ audit('editar','Movimento de sócio ligado a '+(n||'(ninguém)'),'financeiro'); }catch(e){} showToast('Salvo',true); await lcCarregar(); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxSocChave(nome,val){
+  if(!fxPode()) return;
+  try{ await dbCall('upsert','fin_socios',{data:{nome:nome,chave:(val||'').trim()||null},onConflict:'nome'}); showToast('Salvo',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-soc']=async el=>{
+  const pode=fxPode(), M=fxSocMov().sort((a,b)=>fxData(b.x).localeCompare(fxData(a.x))), tot={ap:0,rt:0}, por={};
+  M.forEach(m=>{ const k=m.socio||'Sem sócio definido'; const o=por[k]=por[k]||{ap:0,rt:0,n:0}; o.n++; if(m.ap){ o.ap+=m.v; tot.ap+=m.v; } else { o.rt+=m.v; tot.rt+=m.v; } });
+  const nomes=(FX.socios||[]).map(s=>s.nome); M.forEach(m=>{ if(m.socio&&!nomes.includes(m.socio)) nomes.push(m.socio); });
+  const sel=m=>pode?'<select class="lf" style="margin:0;padding:3px 6px;font-size:11px;min-width:150px;" onchange="fxSocDe(\''+String(m.x.id).replace(/'/g,"\\'")+'\',this)"><option value="">— definir —</option>'+nomes.map(n=>'<option'+(n===m.socio?' selected':'')+'>'+nfEsc(n)+'</option>').join('')+'<option value="__novo">+ Novo sócio…</option></select>':nfEsc(m.socio||'—');
+  const linhasS=Object.keys(por).map(k=>'<tr>'+fxTd('<b>'+nfEsc(k)+'</b>')+fxTd(String(por[k].n),'right')+fxTd(fmtBRL(por[k].ap),'right')+fxTd(fmtBRL(por[k].rt),'right')+fxTd('<b>'+fmtBRL(por[k].ap-por[k].rt)+'</b>','right')+'</tr>');
+  const linhasM=M.map(m=>'<tr>'+fxTd(fxData(m.x))+fxTd(m.ap?'<span style="color:#1F5C2E;font-weight:bold;">Aporte</span>':'<span style="color:#B03A2E;font-weight:bold;">Retirada</span>')+fxTd(nfEsc(m.x.contraparte||m.x.descricao||'—'))+fxTd(nfEsc((m.ap?'':((LC_CAT_DESP[m.x.categoria]||m.x.categoria||'')+(m.x.centro_custo?' · '+m.x.centro_custo:'')))))+fxTd(fmtBRL(m.v),'right')+fxTd(sel(m))+'</tr>');
+  const linhasC=(FX.socios||[]).map(s=>'<tr>'+fxTd('<b>'+nfEsc(s.nome)+'</b>')+fxTd(pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:220px;" value="'+nfEsc(s.chave||'')+'" onchange="fxSocChave(\''+String(s.nome).replace(/'/g,"\\'")+'\',this.value)">':nfEsc(s.chave||'—'))+'</tr>');
+  el.innerHTML=fxTit('Aportes e retiradas','Dinheiro que os sócios colocaram na empresa e o que retiraram (pró-labore, distribuição, repasses). Não entram no resultado do mês.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Aportes',fmtBRL(tot.ap),'#1F5C2E')+fxKpi('Retiradas',fmtBRL(tot.rt),'#B03A2E')+fxKpi('Saldo (aportes − retiradas)',fmtBRL(tot.ap-tot.rt))+fxKpi('Movimentos sem sócio',String(M.filter(m=>!m.socio).length),M.some(m=>!m.socio)?'#B9770E':'#1F5C2E')+'</div>'
+   +fxCard('Por sócio',fxTab([['Sócio'],['Movimentos','right'],['Aportes','right'],['Retiradas','right'],['Saldo','right']],linhasS,560))
+   +fxCard('Movimentos',fxTab([['Data'],['Tipo'],['Favorecido'],['Classificação'],['Valor','right'],['Sócio']],linhasM,860))
+   +fxCard('Reconhecimento automático',fxTab([['Sócio'],['Texto no extrato']],linhasC,420)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Um movimento é ligado ao sócio quando o favorecido contém este texto. Você também pode escolher o sócio direto no movimento.</div>')
+   +'<div style="font-size:11px;color:var(--txt-mid);">Entram aqui os aportes (receita categoria aporte) e as despesas dos centros 8.x (pró-labore, distribuição) e repasses. Nenhum sócio foi atribuído sem o seu aval, exceto o aporte de Gustavo Piubelli Biluca.</div>';
+};
+
+/* ---------- Impostos e obrigações ---------- */
+async function fxObrNova(){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  if(!g('ob-nome').trim()||!g('ob-venc')){ showToast('Informe o nome e o vencimento'); return; }
+  const d={tipo:g('ob-tipo')||'imposto',nome:g('ob-nome').trim(),orgao:g('ob-org').trim()||null,competencia:g('ob-comp')||null,vencimento:g('ob-venc'),valor:g('ob-valor')?fxN(g('ob-valor').replace(',','.')):null,parcela:g('ob-parc').trim()||null,obs:g('ob-obs').trim()||null,status:'a_pagar',criado_por:CU&&CU.user};
+  try{ await dbCall('insert','fin_obrigacoes',{data:d}); try{ audit('criar','Obrigação '+d.nome+' · venc. '+d.vencimento,'financeiro'); }catch(e){} showToast('Registrado',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+async function fxObrStatus(id,st){
+  if(!fxPode()) return;
+  if(st==='cancelada'&&!confirm('Cancelar esta obrigação?')) return;
+  try{ await dbCall('update','fin_obrigacoes',{data:{status:st,pago_em:st==='paga'?fxHoje():null},filters:{id}}); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+FINX['fin-t-imp']=async el=>{
+  const pode=fxPode(), hoje=fxHoje(), mes=hoje.slice(0,7), OB=(FX.obrig||[]).filter(o=>o.status!=='cancelada'), v=x=>fxN(lcValorEf(x));
+  const em30=new Date(); em30.setDate(em30.getDate()+30); const lim=em30.toISOString().slice(0,10);
+  const abertas=OB.filter(o=>o.status==='a_pagar'), venc=abertas.filter(o=>o.vencimento&&o.vencimento<hoje), prox=abertas.filter(o=>o.vencimento&&o.vencimento>=hoje&&o.vencimento<=lim);
+  const imp=fxAtivos().filter(x=>x.tipo==='despesa'&&x.categoria==='imposto'&&x.status==='pago');
+  const pagoMes=imp.filter(x=>fxData(x).slice(0,7)===mes).reduce((s,x)=>s+v(x),0), pago12=imp.reduce((s,x)=>s+v(x),0);
+  const por={}; imp.forEach(x=>{ const k=String(x.contraparte||x.descricao||'—'); const o=por[k]=por[k]||{n:0,t:0,u:''}; o.n++; o.t+=v(x); const d=fxData(x); if(d>o.u) o.u=d; });
+  const linhasP=Object.keys(por).sort((a,b)=>por[b].t-por[a].t).map(k=>'<tr>'+fxTd(nfEsc(k))+fxTd(String(por[k].n),'right')+fxTd(fmtBRL(por[k].t),'right')+fxTd(nfEsc(por[k].u))+'</tr>');
+  const linhasO=OB.slice().sort((a,b)=>(a.status==='paga')-(b.status==='paga')||String(a.vencimento).localeCompare(String(b.vencimento))).map(o=>{ const atras=o.status==='a_pagar'&&o.vencimento&&o.vencimento<hoje; return '<tr>'+fxTd(nfEsc(o.vencimento||'—'),null,atras?'color:#B03A2E;font-weight:bold;':'')+fxTd(({imposto:'Imposto',parcelamento:'Parcelamento',outra:'Outra'})[o.tipo]||nfEsc(o.tipo||''))+fxTd('<b>'+nfEsc(o.nome)+'</b>'+(o.parcela?' <span style="color:var(--txt-mid);">('+nfEsc(o.parcela)+')</span>':''))+fxTd(nfEsc(o.orgao||'—'))+fxTd(nfEsc(o.competencia||'—'))+fxTd(o.valor!=null?fmtBRL(fxN(o.valor)):'—','right')+fxTd(o.status==='paga'?'Paga em '+nfEsc(o.pago_em||''):(atras?'<span style="color:#B03A2E;font-weight:bold;">Vencida</span>':'A pagar'))+fxTd(pode?(o.status==='a_pagar'?'<button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'paga\')">Marcar paga</button> <button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'cancelada\')">Cancelar</button>':'<button class="bsm bsm-w" onclick="fxObrStatus(\''+o.id+'\',\'a_pagar\')">Reabrir</button>'):'')+'</tr>'; });
+  const form=pode?'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><select id="ob-tipo" class="lf" style="margin:0;width:auto;"><option value="imposto">Imposto</option><option value="parcelamento">Parcelamento</option><option value="outra">Outra obrigação</option></select><input id="ob-nome" class="lf" style="margin:0;width:170px;" placeholder="Nome (ex.: DAS, DARF)"><input id="ob-org" class="lf" style="margin:0;width:140px;" placeholder="Órgão"><input id="ob-comp" type="month" class="lf" style="margin:0;width:auto;" title="Competência"><input id="ob-venc" type="date" class="lf" style="margin:0;width:auto;" title="Vencimento"><input id="ob-valor" class="lf" style="margin:0;width:100px;" placeholder="Valor"><input id="ob-parc" class="lf" style="margin:0;width:80px;" placeholder="Parcela"><input id="ob-obs" class="lf" style="margin:0;width:170px;" placeholder="Observação"><button class="btn-grn" style="padding:6px 12px;" onclick="fxObrNova()">Adicionar</button></div>':'';
+  el.innerHTML=fxTit('Impostos e obrigações','Calendário do que vence e histórico do que já foi pago nos impostos e parcelamentos.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Vencidas',fmtBRL(venc.reduce((s,o)=>s+fxN(o.valor),0))+' · '+venc.length,venc.length?'#B03A2E':'#1F5C2E')+fxKpi('A pagar em 30 dias',fmtBRL(prox.reduce((s,o)=>s+fxN(o.valor),0))+' · '+prox.length)+fxKpi('Pago no mês',fmtBRL(pagoMes))+fxKpi('Pago no extrato (histórico)',fmtBRL(pago12))+'</div>'
+   +fxCard('Calendário de obrigações',fxTab([['Vencimento'],['Tipo'],['Obrigação'],['Órgão'],['Competência'],['Valor','right'],['Situação'],['']],linhasO,980)+form)
+   +fxCard('Já pago, por órgão (do extrato)',fxTab([['Favorecido'],['Pagamentos','right'],['Total','right'],['Último']],linhasP,560))
+   +'<div style="font-size:11px;color:var(--txt-mid);">O calendário começa vazio: eu não inventei vencimentos. Cadastre as obrigações do contador (DAS, DARF, ICMS, parcelamentos) e marque como pagas. O histórico ao lado vem dos pagamentos já classificados como imposto no extrato.</div>';
+};
+
+/* ---------- Margem por rótulo e marca ---------- */
+FINX['fin-t-cm-margem']=async el=>{
+  const L=fxRotLinhas().filter(o=>o.g>0), per=fxRotPerCtl();
+  let R=0,Rc=0,Mc=0; const marca={};
+  L.forEach(o=>{ R+=o.v; const cmv=o.cg!=null?o.g*o.cg:null; o.cmv=cmv; o.mg=cmv!=null?o.v-cmv:null; if(cmv!=null){ Rc+=o.v; Mc+=o.mg; }
+    const k=o.marca||'Sem marca'; const m=marca[k]=marca[k]||{g:0,v:0,vc:0,mg:0,n:0,nc:0}; m.g+=o.g; m.v+=o.v; m.n++; if(cmv!=null){ m.vc+=o.v; m.mg+=o.mg; m.nc++; } });
+  const pct=(m,v)=>v>0?Math.round(m/v*100)+'%':'—';
+  const linhasR=L.map(o=>'<tr>'+fxTd('<b>'+nfEsc(o.nome)+'</b>')+fxTd(nfEsc(o.marca||'—'))+fxTd(String(Math.round(o.g)),'right')+fxTd(fmtBRL(o.v),'right')+fxTd(o.cg!=null?fmtBRL(o.cg):'<span style="color:#B9770E;">sem processo</span>','right')+fxTd(o.cmv!=null?fmtBRL(o.cmv):'—','right')+fxTd(o.mg!=null?'<b style="color:'+(o.mg>=0?'#1F5C2E':'#B03A2E')+';">'+fmtBRL(o.mg)+'</b>':'—','right')+fxTd(o.mg!=null?pct(o.mg,o.v):'—','right')+fxTd(fmtBRL(o.fr),'right')+'</tr>');
+  const linhasM=Object.keys(marca).map(k=>{ const m=marca[k]; return '<tr>'+fxTd('<b>'+nfEsc(k)+'</b>')+fxTd(String(m.n),'right')+fxTd(String(Math.round(m.g)),'right')+fxTd(fmtBRL(m.v),'right')+fxTd(m.nc?fmtBRL(m.mg):'—','right')+fxTd(m.nc?pct(m.mg,m.vc):'—','right')+fxTd(m.v?Math.round(m.vc/m.v*100)+'%':'—','right')+'</tr>'; });
+  el.innerHTML=fxTit('Margem','Receita dos pedidos menos o custo da mercadoria (custo por garrafa do processo de importação ligado ao rótulo).',per)
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Receita dos pedidos',fmtBRL(R))+fxKpi('Com custo conhecido',R?Math.round(Rc/R*100)+'% da receita':'—',Rc<R?'#B9770E':'#1F5C2E')+fxKpi('Margem bruta (rótulos com custo)',fmtBRL(Mc),'#1F5C2E')+fxKpi('Margem %',pct(Mc,Rc))+'</div>'
+   +fxCard('Por marca',fxTab([['Marca'],['Rótulos','right'],['Garrafas','right'],['Receita','right'],['Margem bruta','right'],['Margem %','right'],['Cobertura do custo','right']],linhasM,760))
+   +fxCard('Por rótulo',fxTab([['Rótulo'],['Marca'],['Garrafas','right'],['Receita','right'],['Custo/garrafa','right'],['Custo da mercadoria','right'],['Margem bruta','right'],['Margem %','right'],['Frete rateado (info)','right']],linhasR,1000))
+   +'<div style="font-size:11px;color:var(--txt-mid);">A margem só aparece para rótulos ligados a um processo de importação (aba Rótulos). O custo por garrafa é o custo total do processo (invoice, frete, impostos e despesas de importação) dividido pelas garrafas do processo. O frete do pedido é mostrado só como informação, porque ainda não definimos se ele entra na margem.</div>';
+};
+
+function fxCustoGarrafa(pid){ if(!pid) return null; const p=(FX.proc||[]).find(x=>x.id===pid); if(!p) return null; const l=(FX.lotes||[]).find(x=>x.id===p.lote_id); if(!l||!fxN(l.qtd_garrafas)) return null; return fxCustoLote(l).total/fxN(l.qtd_garrafas); }
+async function fxRotProc(nome,sel){
+  if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
+  try{ await dbCall('upsert','fin_rotulos',{data:{nome:nome,processo_id:sel.value||null},onConflict:'nome'}); try{ audit('editar','Rótulo '+nome+' ligado ao processo '+(sel.value||'(nenhum)'),'financeiro'); }catch(e){} showToast('Salvo',true); fxRefresh(); }
+  catch(e){ showToast('Erro: '+e.message); }
+}
+function fxRotPerCtl(){ return '<select class="lf" style="width:auto;margin:0;" onchange="fxRotPer(this.value)"><option value="todos"'+(FX.rotPer==='todos'?' selected':'')+'>Todo o período</option><option value="mes"'+(FX.rotPer==='mes'?' selected':'')+'>Só o mês</option></select>'+(FX.rotPer==='mes'?fxMesCtl():''); }
 function fxRotLinhas(){
   const mes=FX.mes, todos=FX.rotPer==='todos', R={};
-  (FX.rotulos||[]).forEach(r=>{ R[r.nome]={nome:r.nome,tipo:r.tipo||'',origem:r.origem||'',marca:r.marca||'',g:0,v:0,fr:0,cu:0,peds:{}}; });
+  (FX.rotulos||[]).forEach(r=>{ R[r.nome]={nome:r.nome,tipo:r.tipo||'',origem:r.origem||'',marca:r.marca||'',processo:r.processo_id||'',cg:fxCustoGarrafa(r.processo_id),g:0,v:0,fr:0,cu:0,peds:{}}; });
   (FX.pedRot||[]).forEach(x=>{
     if(!todos && FX.pedDatas[x.pedido_id]!==mes) return;
-    const o=R[x.rotulo]||(R[x.rotulo]={nome:x.rotulo,tipo:'',origem:'',marca:'',g:0,v:0,fr:0,cu:0,peds:{}});
+    const o=R[x.rotulo]||(R[x.rotulo]={nome:x.rotulo,tipo:'',origem:'',marca:'',processo:'',cg:null,g:0,v:0,fr:0,cu:0,peds:{}});
     o.g+=fxN(x.garrafas); o.v+=fxN(x.valor); o.fr+=fxN(x.frete_rateado); o.cu+=fxN(x.custos_rateados); o.peds[x.pedido_id]=1;
   });
   return Object.values(R).sort((a,b)=>b.v-a.v);
@@ -20278,12 +20490,13 @@ FINX['fin-t-ctb-rotulos']=async el=>{
   const L=fxRotLinhas(), T=L.reduce((a,o)=>({g:a.g+o.g,v:a.v+o.v,fr:a.fr+o.fr,cu:a.cu+o.cu}),{g:0,v:0,fr:0,cu:0}), sem=L.filter(o=>!o.marca&&o.g>0).length;
   const pode=fxPode(), marcas=FX.marcas.slice(); L.forEach(o=>{ if(o.marca&&!marcas.includes(o.marca)) marcas.push(o.marca); });
   const selM=o=>pode?'<select class="lf" style="margin:0;min-width:130px;" onchange="fxRotMarca(\''+nfEsc(o.nome).replace(/'/g,"\\'")+'\',this)"><option value="">— escolher —</option>'+marcas.map(m=>'<option'+(m===o.marca?' selected':'')+'>'+nfEsc(m)+'</option>').join('')+'<option value="__nova">+ Nova marca…</option></select>':nfEsc(o.marca||'—');
-  const per='<select class="lf" style="width:auto;margin:0;" onchange="fxRotPer(this.value)"><option value="todos"'+(FX.rotPer==='todos'?' selected':'')+'>Todo o período</option><option value="mes"'+(FX.rotPer==='mes'?' selected':'')+'>Só o mês</option></select>'+(FX.rotPer==='mes'?fxMesCtl():'');
-  const linhas=L.map(o=>'<tr>'+fxTd('<b>'+nfEsc(o.nome)+'</b>')+fxTd(nfEsc(o.tipo))+fxTd(nfEsc(o.origem))+fxTd(String(Math.round(o.g)),'right')+fxTd(fmtBRL(o.v),'right')+fxTd(o.g?fmtBRL(o.v/o.g):'—','right')+fxTd(fmtBRL(o.fr),'right')+fxTd(fmtBRL(o.cu),'right')+fxTd(selM(o))+'</tr>');
+  const selP=o=>pode?'<select class="lf" style="margin:0;min-width:160px;" onchange="fxRotProc(\''+nfEsc(o.nome).replace(/'/g,"\\'")+'\',this)"><option value="">— escolher —</option>'+(FX.proc||[]).map(p=>'<option value="'+nfEsc(p.id)+'"'+(p.id===o.processo?' selected':'')+'>'+nfEsc(p.id+' · '+(p.descricao||''))+'</option>').join('')+'</select>':nfEsc(o.processo||'—');
+  const per=fxRotPerCtl();
+  const linhas=L.map(o=>'<tr>'+fxTd('<b>'+nfEsc(o.nome)+'</b>')+fxTd(nfEsc(o.tipo))+fxTd(nfEsc(o.origem))+fxTd(String(Math.round(o.g)),'right')+fxTd(fmtBRL(o.v),'right')+fxTd(o.g?fmtBRL(o.v/o.g):'—','right')+fxTd(fmtBRL(o.fr),'right')+fxTd(fmtBRL(o.cu),'right')+fxTd(selM(o))+fxTd(selP(o))+fxTd(o.cg!=null?fmtBRL(o.cg):'—','right')+'</tr>');
   el.innerHTML=fxTit('Rótulos','Cada vinho é um rótulo, de qualquer safra. Aqui você vê o que vendeu e quanto de frete e custo do pedido coube a ele, dividido pelo número de garrafas.',per+'<button class="bsm bsm-w" onclick="fxCsvRot()">Baixar CSV</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Rótulos com venda',String(L.filter(o=>o.g>0).length))+fxKpi('Garrafas vendidas',String(Math.round(T.g)))+fxKpi('Receita dos pedidos',fmtBRL(T.v),'#1F5C2E')+fxKpi('Frete rateado',fmtBRL(T.fr))+fxKpi('Rótulos sem marca',String(sem),sem?'#B03A2E':'#1F5C2E')+'</div>'
-   +fxCard('Venda por rótulo',fxTab([['Rótulo'],['Tipo'],['Origem'],['Garrafas','right'],['Receita','right'],['Preço médio','right'],['Frete rateado','right'],['Custos rateados','right'],['Marca']],linhas,1000))
-   +'<div style="font-size:11px;color:var(--txt-mid);">Receita é o valor dos itens nos pedidos (não é caixa). O frete do pedido e as despesas ligadas ao pedido são divididos pelas garrafas de cada rótulo. A marca é escolhida por você, rótulo a rótulo; o custo da garrafa por rótulo entra quando cada rótulo for ligado ao seu processo de importação.</div>';
+   +fxCard('Venda por rótulo',fxTab([['Rótulo'],['Tipo'],['Origem'],['Garrafas','right'],['Receita','right'],['Preço médio','right'],['Frete rateado','right'],['Custos rateados','right'],['Marca'],['Processo de importação'],['Custo/garrafa','right']],linhas,1300))
+   +'<div style="font-size:11px;color:var(--txt-mid);">Receita é o valor dos itens nos pedidos (não é caixa). O frete do pedido e as despesas ligadas ao pedido são divididos pelas garrafas de cada rótulo. A marca e o processo de importação de cada rótulo são escolhidos por você. Com o processo ligado, o custo por garrafa aparece e a aba Margem calcula a margem.</div>';
 };
 function fxCsvRot(){ const L=[['Rótulo','Tipo','Origem','Marca','Garrafas','Receita','Frete rateado','Custos rateados']]; fxRotLinhas().forEach(o=>L.push([o.nome,o.tipo,o.origem,o.marca,Math.round(o.g),o.v,o.fr,o.cu])); fxBaixar('rotulos_'+(FX.rotPer==='mes'?FX.mes:'total')+'.csv',fxCSV(L)); }
 function fxCsvDRE(){ const d=fxDRE(FX.mes), L=[['Linha','Valor'],['Receitas B2B',d.b2b],['Receitas B2C',d.b2c],['Outras receitas',d.outras],['Receitas total',d.R]];
@@ -20294,7 +20507,13 @@ async function fxFechar(v){
   if(!confirm(v?'Fechar o mês '+FX.mes+'? Depois disso o pacote do contador é gerado deste fechamento.':'Reabrir o mês '+FX.mes+'?')) return;
   try{ await dbCall('upsert','financeiro_config',{data:{chave:'fechamento_'+FX.mes,valor:v?1:0},onConflict:'chave'}); try{ audit('editar','Mês '+FX.mes+(v?' fechado':' reaberto'),'financeiro'); }catch(e){} fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
 }
-FINX['fin-t-ctb-fechamento']=async el=>{
+function fxDeparaCard(){
+  const pode=fxPode();
+  const inp=(c,campo,val)=>pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:130px;" value="'+nfEsc(val||'')+'" onchange="fxSalvarDepara(\''+c+'\',\''+campo+'\',this.value)">':nfEsc(val||'—');
+  const rows=fxFolhas().map(c=>{ const d=FX.depara[c.codigo]||{}; return '<tr>'+fxTd(nfEsc(c.codigo+' · '+c.nome))+fxTd(inp(c.codigo,'conta_contabil',d.conta_contabil))+fxTd(inp(c.codigo,'conta_resultado',d.conta_resultado))+fxTd(inp(c.codigo,'observacao',d.observacao))+'</tr>'; });
+  return fxCard('De-para: centro de custo para a conta do contador','<div style="font-size:12px;margin-bottom:8px;">'+(pode?'Preencha com os códigos do plano do contador. Se ele não precisar de de-para, deixe em branco.':'Somente administrador e gerente de finanças editam.')+'</div>'+fxTab([['Centro de custo'],['Conta contábil'],['Conta de resultado'],['Observação']],rows,760));
+}
+async function fxFechRender(el){
   const mes=FX.mes, A=fxAtivos().filter(x=>fxData(x).slice(0,7)===mes), hoje=fxHoje(), fe=fxMesFechado(mes);
   const itens=[
     ['Despesas sem centro de custo',A.filter(x=>x.tipo==='despesa'&&!x.centro_custo).length,'Classifique em Regras de classificação'],
@@ -20304,12 +20523,12 @@ FINX['fin-t-ctb-fechamento']=async el=>{
     ['Despesas previstas sem pagamento no mês',A.filter(x=>x.tipo==='despesa'&&x.status!=='pago'&&(lcData10(x.data_vencimento)||'')<=hoje).length,'Confirme ou baixe em Pagar']
   ];
   const tot=itens.reduce((s,i)=>s+i[1],0);
-  el.innerHTML=fxTit('Fechamento do mês','Lista do que precisa estar em dia antes de fechar o mês e enviar ao contador.',fxMesCtl())
+  el.innerHTML=fxTit('Fechamento do mês','Lista do que precisa estar em dia antes de fechar o mês. Abaixo, o pacote para o contador.',fxMesCtl())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Situação do mês',fe?'Fechado':'Aberto',fe?'#1F5C2E':'#B9770E')+fxKpi('Pendências',tot,tot?'#B03A2E':'#1F5C2E')+'</div>'
    +fxTab([['Verificação'],['Pendentes','right'],['Onde resolver']],itens.map(i=>'<tr>'+fxTd((i[1]?'<span style="color:#B03A2E;">✗</span> ':'<span style="color:#1F5C2E;">✓</span> ')+nfEsc(i[0]))+fxTd(i[1],'right')+fxTd(nfEsc(i[2]))+'</tr>'),640)
    +'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">'+(fxPode()?(fe?'<button class="bsm bsm-w" onclick="fxFechar(0)">Reabrir mês</button>':'<button class="btn-grn" style="padding:7px 14px;" onclick="fxFechar(1)">Fechar '+nfEsc(mes)+'</button>'):'')+'<button class="bsm bsm-w" onclick="showPage(\'fin-t-ctb-contador\')">Ir para Envio ao contador</button></div>'
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:8px;">Fechar o mês é um registro: nada é apagado e o mês pode ser reaberto.</div>';
-};
+}
 async function fxSalvarDepara(cod,campo,val){
   if(!fxPode()){ showToast('Somente administrador ou gerente de finanças'); return; }
   const cur=FX.depara[cod]||{}; const row={centro:cod,conta_contabil:cur.conta_contabil||null,conta_resultado:cur.conta_resultado||null,observacao:cur.observacao||null}; row[campo]=val||null;
@@ -20324,13 +20543,10 @@ function fxPacote(tipo){
 }
 FINX['fin-t-ctb-contador']=async el=>{
   const mes=FX.mes, fe=fxMesFechado(mes), pode=fxPode();
-  const inp=(c,campo,val)=>pode?'<input class="lf" style="margin:0;padding:3px 6px;font-size:11px;width:130px;" value="'+nfEsc(val||'')+'" onchange="fxSalvarDepara(\''+c+'\',\''+campo+'\',this.value)">':nfEsc(val||'—');
-  const rows=fxFolhas().map(c=>{ const d=FX.depara[c.codigo]||{}; return '<tr>'+fxTd(nfEsc(c.codigo+' · '+c.nome))+fxTd(inp(c.codigo,'conta_contabil',d.conta_contabil))+fxTd(inp(c.codigo,'conta_resultado',d.conta_resultado))+fxTd(inp(c.codigo,'observacao',d.observacao))+'</tr>'; });
   const sem=fxFolhas().filter(c=>!(FX.depara[c.codigo]&&FX.depara[c.codigo].conta_contabil)).length;
-  el.innerHTML=fxTit('Envio ao contador','Estrutura de centros de custo, de-para com o plano do contador e pacote mensal de lançamentos.',fxMesCtl())
+  el.innerHTML=fxTit('Pacote para o contador','Arquivos do mês para enviar ao contador.',fxMesCtl())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Mês',fe?'Fechado':'Aberto',fe?'#1F5C2E':'#B9770E')+fxKpi('Centros sem conta contábil',sem,sem?'#B9770E':'#1F5C2E')+'</div>'
-   +fxCard('Pacote','<div style="font-size:12px;margin-bottom:8px;">'+(fe?'Mês fechado.':'O mês ainda está aberto: confira o Fechamento antes de enviar.')+' Os arquivos abrem direto no Excel.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-grn" style="padding:7px 14px;" onclick="fxPacote(\'lanc\')">Baixar lançamentos do mês</button><button class="bsm bsm-w" onclick="fxPacote(\'estrutura\')">Baixar estrutura de centros e de-para</button><button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar resultado do mês</button></div>')
-   +fxCard('De-para: centro de custo para a conta do contador','<div style="font-size:12px;margin-bottom:8px;">'+(pode?'Preencha com os códigos do plano do contador. Se ele não precisar de de-para, deixe em branco.':'Somente administrador e gerente de finanças editam.')+'</div>'+fxTab([['Centro de custo'],['Conta contábil'],['Conta de resultado'],['Observação']],rows,760));
+   +fxCard('Pacote','<div style="font-size:12px;margin-bottom:8px;">'+(fe?'Mês fechado.':'O mês ainda está aberto: confira o Fechamento antes de enviar.')+' Os arquivos abrem direto no Excel.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-grn" style="padding:7px 14px;" onclick="fxPacote(\'lanc\')">Baixar lançamentos do mês</button><button class="bsm bsm-w" onclick="fxPacote(\'estrutura\')">Baixar estrutura de centros e de-para</button><button class="bsm bsm-w" onclick="fxCsvDRE()">Baixar resultado do mês</button></div>');
 };
 
 const FXCAT_CENTRO={frete:'2.3',comissao:'3.2',imposto:'7.2',tarifa:'7.1',logistica:'2.1',compra:'1.5',pessoal:'6.1',custo_fixo:'6.2',repasse:'8.1',evento:'5.2',custo_variavel:'4.2'};
@@ -20348,7 +20564,7 @@ FINX['fin-t-fornec']=async el=>{
   D.forEach(x=>{ const k=lcChave(x)||'—'; const g=G[k]=G[k]||{nome:x.contraparte||x.descricao||'—',n:0,v:0,meses:new Set(),cc:{},ult:''}; g.n++; g.v+=fxN(lcValorEf(x)); const d=fxData(x); if(d){ g.meses.add(d.slice(0,7)); if(d>g.ult) g.ult=d; } if(x.centro_custo) g.cc[x.centro_custo]=(g.cc[x.centro_custo]||0)+1; });
   const L=Object.values(G).sort((a,b)=>b.v-a.v), rec=L.filter(g=>g.meses.size>=3);
   const rows=L.map(g=>{ const top=Object.entries(g.cc).sort((a,b)=>b[1]-a[1])[0]; return '<tr>'+fxTd('<b>'+nfEsc(g.nome)+'</b>')+fxTd(top?nfEsc(fxNome(top[0])):'—')+fxTd(g.n,'right')+fxTd(fmtBRL(g.v),'right')+fxTd(fmtBRL(g.v/Math.max(1,g.meses.size)),'right')+fxTd(g.ult?cobFmtData(g.ult):'—')+fxTd(g.meses.size>=3?'<span style="color:#1F5C2E;font-weight:bold;">Recorrente ('+g.meses.size+' meses)</span>':'Eventual')+'</tr>'; });
-  el.innerHTML=fxTit('Fornecedores e custos fixos','Para quem a empresa paga, quanto, com que frequência e em qual centro de custo.')
+  el.innerHTML=fxTit('Fornecedores e recorrentes','Para quem a empresa paga, quanto, com que frequência e em qual centro de custo.')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Fornecedores',L.length)+fxKpi('Recorrentes',rec.length)+fxKpi('Custo mensal recorrente',fmtBRL(rec.reduce((s,g)=>s+g.v/Math.max(1,g.meses.size),0)))+fxKpi('Total pago',fmtBRL(L.reduce((s,g)=>s+g.v,0)))+'</div>'
    +fxTab([['Fornecedor'],['Centro mais usado'],['Lanç.','right'],['Total','right'],['Média por mês ativo','right'],['Último'],['Frequência']],rows,900)
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Montado a partir dos lançamentos já classificados. Recorrente = apareceu em 3 meses ou mais. Impostos e retiradas de sócios ficam fora.</div>';
@@ -20358,7 +20574,7 @@ FINX['fin-t-concil']=async el=>{
   const recs=ext.filter(x=>x.tipo==='receita'&&!x.conciliado), prev=fxParcelas().filter(p=>p.st!=='pago');
   const pares=[]; recs.forEach(r=>{ const rv=fxN(lcValorEf(r)), c=prev.filter(p=>Math.abs(p.valor-rv)<=1.0&&String(r.contraparte||'').toLowerCase().split(' ')[0]&&String(p.x.contraparte||'').toLowerCase().includes(String(r.contraparte||'').toLowerCase().split(' ')[0])); if(c.length===1) pares.push({r,p:c[0]}); });
   const rows=pares.map(o=>'<tr>'+fxTd(nfEsc(o.r.contraparte||''))+fxTd(cobFmtData(fxData(o.r)))+fxTd(fmtBRL(lcValorEf(o.r)),'right')+fxTd(nfEsc((o.p.x.pedido_id||'')+' · parcela '+(o.p.x.parcela||''))+'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(o.p.x.contraparte||'')+' · vence '+cobFmtData(o.p.v)+'</div>')+fxTd(fmtBRL(o.p.valor),'right')+'</tr>');
-  el.innerHTML=fxTit('Conciliação automática','Cruza o extrato do C6 com as parcelas dos pedidos e as despesas lançadas.','<button class="bsm bsm-w" onclick="showPage(\'fin-lanc\')">Abrir Extrato e lançamentos</button>')
+  el.innerHTML=fxTit('Conciliar','Cruza o extrato do C6 com as parcelas dos pedidos e as despesas lançadas.','<button class="bsm bsm-w" onclick="showPage(\'fin-lanc\')">Abrir Extrato e lançamentos</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Linhas do extrato',ext.length)+fxKpi('Conciliadas',ext.filter(x=>x.conciliado).length,'#1F5C2E')+fxKpi('Créditos sem par',recs.length,recs.length?'#B9770E':'#1F5C2E')+fxKpi('Pares sugeridos',pares.length)+'</div>'
    +fxCard('Pares sugeridos: crédito do extrato × parcela do pedido','<div style="font-size:12px;margin-bottom:8px;">Mesmo valor (até R$ 1) e o primeiro nome do favorecido igual ao do cliente. A baixa é feita na tela de Lançamentos, em Conciliar atrasados.</div>'+fxTab([['Favorecido no extrato'],['Data'],['Valor','right'],['Parcela do pedido'],['Valor da parcela','right']],rows,820))
    +'<div style="padding:10px 12px;background:#FFF1D0;border-radius:8px;font-size:12px;color:#7A5200;">Hoje o extrato entra por arquivo. Quando a API do C6 for conectada, a leitura passa a ser diária e a conciliação roda sozinha com estas mesmas regras.</div>';
