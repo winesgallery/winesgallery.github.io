@@ -5222,7 +5222,9 @@ async function syncFromSupabase(){
     // MESCLAR com localStorage: manter pedidos locais que ainda não estão no Supabase
     const pedidosLocais=S.pedidos();
     const idsSupabase=new Set(ativos.map(p=>p.id));
-    const apenasLocais=pedidosLocais.filter(p=>!idsSupabase.has(p.id));
+    // pedido excluído no banco não pode ser recriado por uma cópia antiga guardada neste navegador
+    const idsNoBanco=new Set(rows.map(r=>r.id));
+    const apenasLocais=pedidosLocais.filter(p=>!idsSupabase.has(p.id)&&!idsNoBanco.has(p.id));
 
     // Fazer upload dos pedidos que estão só no local para o Supabase
     if(apenasLocais.length>0){
@@ -6664,7 +6666,7 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
-const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-emitir", "Emitir NF"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
 let MOD_ON=null, MOD_VOLTAR='dash';
 function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
 function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
@@ -13064,6 +13066,7 @@ function lcCandidatos(p,pool){
       else if(dd<=3&&pct<=0.02){ nivel=3; why='mesmo CNPJ e vencimento, valor do boleto '+fmtBRL(c.valor)+' (diferença de '+(pct*100).toFixed(1)+'%)'; }
       else if(dd<=3){ nivel=2; why='mesmo CNPJ e vencimento (boleto de '+fmtBRL(c.valor)+')'; }
       else if(dv<=1){ nivel=2; why='mesmo CNPJ e valor'; }
+      else if(dd<=5&&Number(c.valor)<Number(p.valor)&&Number(c.valor)>=Number(p.valor)*0.6){ nivel=2; why='mesmo CNPJ e vencimento próximo; boleto de '+fmtBRL(c.valor)+' menor que a parcela (possível reemissão com desconto)'; }
       else { nivel=1; why='mesmo CNPJ (boleto de '+fmtBRL(c.valor)+')'; }
     }else{
       if(Math.abs(lcValorEf(c)-Number(p.valor))>0.01) return;
@@ -13111,6 +13114,48 @@ async function lcBaixarParcela(p,o){
   }
   try{ fluxoHist(p.pedido_id,'pagamento','Parcela '+p.parcela+' baixada por conciliação ('+(cand?(LC_ORIG[cand.origem]||'C6'):'pago por outro meio')+')'); }catch(e){}
 }
+// Boleto aberto no C6 (a vencer, aguardando ou vencido) x parcela aberta do pedido: o banco manda no vencimento e no número.
+// 1 parcela x 1 boleto (valor até 1,5% de diferença) ou 2 parcelas do mesmo pedido x 1 boleto único (soma igual, tolerância R$ 1,50).
+function lcPareiaAbertos(parcelas,boletos){
+  const tol=(a,b)=>Math.abs(a-b)<=Math.max(1,Math.abs(a)*0.015);
+  const dd=(a,b)=>Math.abs(lcDias(lcData10(a),lcData10(b)));
+  const out=[], usadoB=new Set(), usadoP=new Set();
+  const docs=[...new Set(parcelas.map(p=>p.documento).filter(Boolean))];
+  docs.forEach(d=>{
+    const P=parcelas.filter(p=>p.documento===d), B=boletos.filter(b=>b.documento===d);
+    // 1 x 1
+    const pares=[];
+    P.forEach(p=>B.forEach(b=>{ if(tol(Number(p.valor),Number(b.valor))) pares.push({p,b,dist:dd(p.data_vencimento,b.data_vencimento)}); }));
+    pares.forEach(x=>{
+      const candP=pares.filter(y=>y.p.id===x.p.id), candB=pares.filter(y=>y.b.id===x.b.id);
+      const unico=candP.length===1&&candB.length===1;
+      const melhor=candP.every(y=>y.dist>=x.dist)&&candB.every(y=>y.dist>=x.dist)&&x.dist<=20&&candP.filter(y=>y.dist===x.dist).length===1&&candB.filter(y=>y.dist===x.dist).length===1;
+      if((unico||melhor)&&!usadoP.has(x.p.id)&&!usadoB.has(x.b.id)){ usadoP.add(x.p.id); usadoB.add(x.b.id); out.push({parcelas:[x.p],b:x.b}); }
+    });
+    // 2 x 1 (mesmo pedido)
+    B.filter(b=>!usadoB.has(b.id)).forEach(b=>{
+      const por={}; P.filter(p=>!usadoP.has(p.id)).forEach(p=>{ (por[p.pedido_id]=por[p.pedido_id]||[]).push(p); });
+      const hits=[]; Object.keys(por).forEach(pid=>{ const L=por[pid]; for(let i=0;i<L.length;i++) for(let k=i+1;k<L.length;k++){ if(Math.abs(Number(L[i].valor)+Number(L[k].valor)-Number(b.valor))<=1.5) hits.push([L[i],L[k]]); } });
+      if(hits.length===1){ hits[0].forEach(p=>usadoP.add(p.id)); usadoB.add(b.id); out.push({parcelas:hits[0],b}); }
+    });
+  });
+  return out;
+}
+async function lcVincularAbertos(){
+  const P=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.tipo==='receita'&&x.status==='previsto'&&x.documento);
+  const B=(lcCache||[]).filter(x=>x.origem==='c6_boleto'&&x.tipo==='receita'&&x.status==='previsto'&&x.documento);
+  const pares=lcPareiaAbertos(P,B); const agora=new Date().toISOString(); let n=0;
+  for(const x of pares){
+    const venc=lcData10(x.b.data_vencimento); if(!venc) continue;
+    for(const p of x.parcelas){
+      await dbCall('update','lancamentos',{data:{data_vencimento:venc,numero_boleto:x.b.numero_boleto||p.numero_boleto||null,observacoes:'Vencimento e nº do boleto conforme o C6'+(x.parcelas.length>1?' (boleto único de '+fmtBRL(x.b.valor)+' para '+x.parcelas.length+' parcelas)':'')+'; vencimento anterior '+chBR(lcData10(p.data_vencimento)||''),atualizado_por:CU.user,atualizado_em:agora},filters:{id:p.id}});
+      try{ await dbCall('upsert','financeiro_parcelas',{data:{pedido_id:p.pedido_id,numero_parcela:p.parcela,valor:p.valor,data_vencimento:venc,status:'aberto',atualizado_por:CU.user,atualizado_em:agora},onConflict:'pedido_id,numero_parcela'}); }catch(e){}
+    }
+    await dbCall('update','lancamentos',{data:{excluido:true,conciliado:true,conciliado_ref:x.parcelas[0].id,a_classificar:false,atualizado_por:CU.user,atualizado_em:agora},filters:{id:x.b.id}});
+    n++;
+  }
+  return {n};
+}
 // Baixa sozinha só o que é inequívoco: boleto pago do mesmo CNPJ, valor e vencimento, e que não serve a nenhuma outra parcela
 async function lcAutoConciliar(){
   const atras=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.status==='previsto');
@@ -13119,8 +13164,9 @@ async function lcAutoConciliar(){
   const uso={}; cands.forEach(l=>l.forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
   let n=0;
   for(const p of atras){ const a=cands.get(p.id); if(a.length===1&&uso[a[0].c.id]===1){ await lcBaixarParcela(p,{data:lcData10(a[0].c.data_pagamento),cand:a[0].c}); n++; } }
-  if(n){ await lcCarregarBases(false); await lcSincronizar(); }
-  return {n};
+  let v={n:0}; try{ await lcCarregar(); v=await lcVincularAbertos(); }catch(e){ console.warn('vincular abertos:',e.message); }
+  if(n||v.n){ await lcCarregarBases(false); await lcSincronizar(); }
+  return {n,vinculados:v.n};
 }
 // ── Duplicidades: recebimento contado duas vezes (parcela do pedido já paga × boleto/Pix do C6 ainda ativo) ──
 function lcDuplicidades(){
@@ -20312,7 +20358,7 @@ FINX['fin-t-nf-fila']=async el=>{
     return '<tr'+(o.p.bling_id?'':' style="background:#FBEDEA;"')+'>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
       +fxTd('<span style="font-weight:bold;color:'+et.cor+';">'+nfEsc(o.p.bling_id?'Enviado ao Bling':'⚠ Não enviado ao Bling')+'</span>'+(o.p.bling_id?'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(et.txt)+'</div>':''))
       +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Cadastro completo</span>')
-      +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+(o.p.bling_id?'<button class="bsm bsm-w" onclick="fxNfAbrir(\''+nfEsc(o.p.id)+'\')">Conferir / emitir</button>':'<span style="font-size:10px;color:var(--txt-mid);">Enviar ao Bling na tela do pedido</span>'))+'</tr>'; });
+      +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+(o.p.bling_id?'<span style="font-size:10px;color:var(--txt-mid);">Emitir a NF no Bling</span>':'<span style="font-size:10px;color:var(--txt-mid);">Enviar ao Bling na tela do pedido</span>'))+'</tr>'; });
   const k=(t,v,c,ch)=>fxKpiF(t,v,c,ch,ff,'fxNfFiltraFila');
   el.innerHTML=fxTit('A faturar','Pedidos fechados do novo fluxo que ainda não têm NF emitida. Clique em um quadro para filtrar a lista; clique de novo para ver todos.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar no Bling</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+k('Pedidos a faturar',T.length,null,'todos')+k('Enviados ao Bling',env,'#1F5C2E','enviados')+k('Não enviados ao Bling',nao,nao?'#B03A2E':'#1F5C2E','nao')+k('Cadastro completo',ok,'#1F5C2E','ok')+k('Com pendência',pend,pend?'#B9770E':'#1F5C2E','pend')+'</div>'
