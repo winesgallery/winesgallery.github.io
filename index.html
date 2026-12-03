@@ -5084,8 +5084,9 @@ function pedidoToDb(p, userId){
     fat_forma: p.faturamento?.forma||null,
     fat_parcelas: parseInt(p.faturamento?.parcelas)||1,
     fat_prazos: p.faturamento?.prazos||null,
-    bling_id: p.blingId||null,
-    bling_sent_at: p.blingSentAt||null,
+    // Só envia o vínculo com o Bling quando ele existe: uma cópia desatualizada do pedido (sem blingId) não pode apagar o ID já gravado no banco
+    ...(p.blingId?{bling_id:p.blingId}:{}),
+    ...(p.blingSentAt?{bling_sent_at:p.blingSentAt}:{}),
     ...((p.entregarAte||p._entCol)?{entregar_ate:p.entregarAte||null}:{}),
     ...((p.bonif||p._bonCol)?{bonif_status:p.bonif?p.bonif.status:null,bonif_por:p.bonif?(p.bonif.por||null):null,bonif_em:p.bonif?(p.bonif.em||null):null,bonif_obs:p.bonif?(p.bonif.obs||null):null,bonif_sig:p.bonif?(p.bonif.sig||null):null}:{}),
     excluido: !!(p.deletedAt),
