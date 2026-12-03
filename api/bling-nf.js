@@ -150,7 +150,7 @@ export default async function handler(req, res) {
         if (!pr.ok) throw new Error('Bling pedido ' + pr.status + ': ' + JSON.stringify(pj).slice(0, 200));
         const nfId = pj?.data?.notaFiscal?.id;
         await sleep(400);
-        if (!nfId) { out.semNota++; await patch(pid, { nf_verificado_em: agora, nf_erro: null }); continue; }
+        if (!nfId) { out.semNota++; await patch(pid, { nf_verificado_em: agora, nf_erro: null, nf_etapa: 'pedido_venda', nf_bling_id: null, nf_bling_situacao: null }); continue; }
         const nr = await fetch(`https://api.bling.com.br/Api/v3/nfe/${nfId}`, { headers: bh });
         const nj = await nr.json();
         if (!nr.ok) throw new Error('Bling NF ' + nr.status + ': ' + JSON.stringify(nj).slice(0, 200));
@@ -158,12 +158,13 @@ export default async function handler(req, res) {
         const numero = d.numero ? String(d.numero) : '';
         const chave = d.chaveAcesso || '';
         const sit = d.situacao != null ? String(d.situacao) : '';
-        const emitida = !!numero && (!!chave || sit === '5' || sit === '6');
+        const saida = d.tipo == null || Number(d.tipo) === 1; // só NF de saída (venda); entrada/importação não conta
+        const emitida = saida && !!numero && (!!chave || sit === '5' || sit === '6');
         if (!emitida) {
-          await patch(pid, { nf_verificado_em: agora, nf_bling_id: String(nfId), nf_bling_situacao: sit, nf_erro: null });
+          await patch(pid, { nf_verificado_em: agora, nf_bling_id: String(nfId), nf_bling_situacao: sit, nf_etapa: 'nf_gerada', nf_erro: saida ? null : 'A nota ligada a este pedido no Bling é de entrada, não de venda' });
         } else {
           await patch(pid, {
-            nf_status: 'emitida', nf_origem: 'bling', nf_bling_id: String(nfId), nf_bling_situacao: sit,
+            nf_status: 'emitida', nf_etapa: 'emitida', nf_origem: 'bling', nf_bling_id: String(nfId), nf_bling_situacao: sit,
             nf_numero: numero, nf_serie: d.serie != null ? String(d.serie) : null, nf_chave: chave || null,
             nf_data: d.dataEmissao ? String(d.dataEmissao).slice(0, 10) : null,
             nf_pdf_url: d.linkPDF || d.linkDanfe || null, nf_xml_url: d.xml || d.linkXml || null,

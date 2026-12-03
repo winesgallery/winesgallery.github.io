@@ -307,7 +307,7 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 .ft-ul{margin:0;padding-left:18px;font-size:12px;color:var(--txt);line-height:1.6;}
 .fm-tabs{display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 26px 0;background:var(--cream);border-bottom:1px solid var(--stripe);}
 .fm-tabs-t{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--wine);margin-right:10px;}
-.fm-tab{border:none;background:none;padding:8px 14px;font-size:12px;font-weight:600;color:var(--txt-mid);cursor:pointer;border-bottom:3px solid transparent;}
+.fm-tab{max-width:200px;line-height:1.25;text-align:center;white-space:normal;border:none;background:none;padding:6px 12px;font-size:12px;font-weight:600;color:var(--txt-mid);cursor:pointer;border-bottom:3px solid transparent;}
 .fm-tab:hover{color:var(--wine);}
 .fm-tab.on{color:var(--wine);border-bottom-color:var(--gold);}
 .mod-enter-box{padding:4px 0 2px;border-top:1px solid var(--wine2);}
@@ -1671,6 +1671,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
     <div class="page" id="page-fin-t-soc"><div id="ft-fin-t-soc"></div></div>
     <div class="page" id="page-fin-t-cm-imp"><div id="ft-fin-t-cm-imp"></div></div>
     <div class="page" id="page-fin-t-cm-margem"><div id="ft-fin-t-cm-margem"></div></div>
+    <div class="page" id="page-fin-t-nf-hist"><div id="ft-fin-t-nf-hist"></div></div>
     <div class="page" id="page-fin-t-rc-pag"><div id="ft-fin-t-rc-pag"></div></div>
     <div class="page" id="page-fin-t-rc-bol"><div id="ft-fin-t-rc-bol"></div></div>
     <div class="page" id="page-fin-t-rc-lib"><div id="ft-fin-t-rc-lib"></div></div>
@@ -6597,8 +6598,9 @@ const MENUS_ADM=[
   {key:'fin-t-ctb-cc', label:'Financeiro — Centros de custo', defaultGerente:false},
   {key:'fin-t-ctb-regras', label:'Financeiro — Classificar o extrato', defaultGerente:false},
   {key:'fin-t-caixa', label:'Financeiro — Caixa', defaultGerente:false},
-  {key:'fin-t-rc-pag', label:'Financeiro — Aguardando pagamento', defaultGerente:false},
-  {key:'fin-t-rc-bol', label:'Financeiro — Aguardando boleto', defaultGerente:false},
+  {key:'fin-t-nf-hist', label:'Financeiro — Notas emitidas', defaultGerente:false},
+  {key:'fin-t-rc-pag', label:'Financeiro — Aguardando comprovante de pagamento', defaultGerente:false},
+  {key:'fin-t-rc-bol', label:'Financeiro — Aguardando emissão de boleto', defaultGerente:false},
   {key:'fin-t-rc-lib', label:'Financeiro — Liberados para a Logística', defaultGerente:false},
   {key:'fin-t-bl', label:'Financeiro — Boletos e links', defaultGerente:false},
   {key:'fin-t-d-contas', label:'Financeiro — Contas a pagar', defaultGerente:false},
@@ -6636,7 +6638,7 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
-const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-emitir", "Emitir NF"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando pagamento"], ["fin-t-rc-bol", "Aguardando boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-emitir", "Emitir NF"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
 let MOD_ON=null, MOD_VOLTAR='dash';
 function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
 function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
@@ -8362,7 +8364,7 @@ async function tpExcluir(id){
   try{ await dbCall('update','documentos_comerciais',{data:{ativo:false},filters:{id}}); await tpLogar('excluido',d,'Removido da visualização dos usuários'); try{ audit('editar','Documento comercial removido: '+d.titulo); }catch(e){} showToast('Documento removido',true); renderTabPol(); }
   catch(e){ showToast('Erro: '+e.message); }
 }
-const FIN_ALIAS={'fin-despesas':'fin-t-d-contas','fin-dashboard':'fin-t-caixa','fin-receitas':'fin-t-caixa','fin-cobranca':'fin-t-atraso','fin-frete':'fin-t-d-contas','fin-t-boleto':'fin-t-bl','fin-t-link':'fin-t-bl','fin-t-ctb-contador':'fin-t-ctb-fechamento'};
+const FIN_ALIAS={'fin-nf':'fin-t-nf-hist','fin-despesas':'fin-t-d-contas','fin-dashboard':'fin-t-caixa','fin-receitas':'fin-t-caixa','fin-cobranca':'fin-t-atraso','fin-frete':'fin-t-d-contas','fin-t-boleto':'fin-t-bl','fin-t-link':'fin-t-bl','fin-t-ctb-contador':'fin-t-ctb-fechamento'};
 function showPage(name){
   if(FIN_ALIAS[name]) name=FIN_ALIAS[name];
   try{ modSync(name); }catch(e){}
@@ -20048,6 +20050,7 @@ function fxOptCentros(sel){ const g={}; (FX.centros||[]).filter(c=>!c.pai).forEa
   return '<option value="">— escolha —</option>'+Object.values(g).map(p=>'<optgroup label="'+nfEsc(p.codigo+' '+p.nome)+'">'+fxFolhas().filter(c=>c.pai===p.codigo).map(c=>'<option value="'+c.codigo+'"'+(c.codigo===sel?' selected':'')+'>'+nfEsc(c.codigo+' '+c.nome)+'</option>').join('')+'</optgroup>').join(''); }
 function fxKpi(t,v,cor){ return '<div style="flex:1;min-width:150px;background:var(--white);border:1px solid var(--stripe);border-radius:8px;padding:10px 12px;"><div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-mid);">'+nfEsc(t)+'</div><div style="font-size:19px;font-weight:bold;color:'+(cor||'var(--wine)')+';margin-top:3px;">'+v+'</div></div>'; }
 function fxTab(cab,linhas,min){ return '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:'+(min||720)+'px;"><thead><tr style="background:var(--stripe);text-align:left;">'+cab.map(h=>'<th style="padding:6px;'+(h[1]?'text-align:'+h[1]+';':'')+'">'+nfEsc(h[0])+'</th>').join('')+'</tr></thead><tbody>'+(linhas.length?linhas.join(''):'<tr><td colspan="'+cab.length+'" style="padding:16px;text-align:center;color:var(--txt-mid);">Nada para mostrar.</td></tr>')+'</tbody></table></div>'; }
+function fxKpiF(t,v,cor,chave,atual,fn){ const on=chave===atual; return '<div onclick="'+fn+'(\''+chave+'\')" title="Clique para filtrar a lista" style="flex:1;min-width:150px;cursor:pointer;background:'+(on?'#EAF3EC':'var(--white)')+';border:'+(on?'2px solid #1F5C2E':'1px solid var(--stripe)')+';border-radius:8px;padding:'+(on?'9px 11px':'10px 12px')+';"><div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-mid);">'+nfEsc(t)+'</div><div style="font-size:19px;font-weight:bold;color:'+(cor||'var(--wine)')+';margin-top:3px;">'+v+'</div></div>'; }
 function fxTd(v,al,st){ return '<td style="padding:6px;border-top:1px solid var(--stripe);'+(al?'text-align:'+al+';':'')+(st||'')+'">'+v+'</td>'; }
 function fxTit(t,s,extra){ return '<div style="margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;"><div><div class="ptitle">'+nfEsc(t)+'</div><div class="psub">'+nfEsc(s)+'</div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'+(extra||'')+'</div></div>'; }
 function fxMesCtl(){ return '<input type="month" class="lf" style="width:auto;margin:0;" value="'+(FX.mes||fxMesHoje())+'" onchange="FX.mes=this.value;fxRefresh()">'; }
@@ -20206,26 +20209,42 @@ function fxValidaPed(p){
   ];
 }
 async function fxCarregarFila(){
-  const [peds,flx]=await Promise.all([dbCall('select','pedidos',{select:'id,status,tipo,total,bling_id,cliente_snapshot,itens_snapshot,fat_forma,fat_parcelas,vendedor_login,created_at,excluido',order:'created_at.desc'}),dbCall('select','pedido_fluxo',{select:'pedido_id,nf_status,nf_numero,nf_bling_id,nf_erro,nf_verificado_em'})]);
+  const [peds,flx]=await Promise.all([dbCall('select','pedidos',{select:'id,status,tipo,total,bling_id,cliente_snapshot,itens_snapshot,fat_forma,fat_parcelas,vendedor_login,created_at,excluido',order:'created_at.desc'}),dbCall('select','pedido_fluxo',{select:'pedido_id,criado_em,nf_status,nf_numero,nf_bling_id,nf_erro,nf_verificado_em,nf_etapa,nf_bling_situacao'})]);
   const F={}; (flx||[]).forEach(x=>{ F[x.pedido_id]=x; });
-  FX.fila=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&!(F[p.id]&&F[p.id].nf_status==='emitida')).map(p=>({p,f:F[p.id]||null,v:fxValidaPed(p)}));
+  // o novo fluxo começou na data do primeiro registro de pedido_fluxo; pedido fechado ANTES disso e sem registro já foi faturado fora do sistema (histórico)
+  const ini=(flx||[]).map(x=>String(x.criado_em||'')).filter(Boolean).sort()[0]||'';
+  const antigo=p=>!F[p.id]&&ini&&String(p.created_at||'')<ini;
+  FX.filaAnteriores=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&antigo(p)).length;
+  FX.fila=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&!antigo(p)&&!(F[p.id]&&F[p.id].nf_status==='emitida')).map(p=>({p,f:F[p.id]||null,v:fxValidaPed(p)}));
 }
+const FXNF_SIT={'1':'Pendente','2':'Cancelada','3':'Aguardando recibo','4':'Rejeitada','5':'Autorizada','6':'Emitida (DANFE)','7':'Registrada','8':'Aguardando protocolo','9':'Denegada'};
+function fxNfEtapa(o){ if(!o.p.bling_id) return {k:'nao_enviado',txt:'Não enviado ao Bling',cor:'#B03A2E'}; const e=o.f&&o.f.nf_etapa;
+  if(e==='nf_gerada') return {k:'nf_gerada',txt:'NF já gerada no Bling'+(o.f.nf_bling_situacao?' · '+(FXNF_SIT[o.f.nf_bling_situacao]||'situação '+o.f.nf_bling_situacao):'')+' — falta emitir',cor:'#1F5C2E'};
+  if(e==='pedido_venda') return {k:'pedido_venda',txt:'Pedido de venda no Bling, sem NF gerada',cor:'#B9770E'};
+  return {k:'nao_verificado',txt:'Enviado ao Bling · ainda não verificado',cor:'#6B6B6B'}; }
+function fxNfFiltraFila(chave){ FX.nfFF=(FX.nfFF===chave?'todos':chave); fxRefresh(); }
 FINX['fin-t-nf-fila']=async el=>{
-  await fxCarregarFila(); const L=FX.fila, prontas=L.filter(o=>o.v.every(c=>c.ok)).length;
-  const rows=L.map(o=>{ const c=fxJ(o.p.cliente_snapshot), falta=o.v.filter(x=>!x.ok);
-    return '<tr>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
-      +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Pronta para emitir</span>')
-      +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+'<button class="bsm bsm-w" onclick="FX.nfSel=\''+nfEsc(o.p.id)+'\';showPage(\'fin-t-nf-emitir\')">Conferir / emitir</button>')+'</tr>'; });
-  el.innerHTML=fxTit('A faturar','Pedidos fechados que ainda não têm nota. Cada pedido é conferido antes de emitir.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar NFs no Bling</button>')
-   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Aguardando NF',L.length)+fxKpi('Prontas para emitir',prontas,'#1F5C2E')+fxKpi('Com pendência',L.length-prontas,L.length-prontas?'#B9770E':'#1F5C2E')+'</div>'
-   +fxTab([['Pedido'],['Cliente'],['Canal'],['Total','right'],['Validação'],['']],rows,860)
-   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">A validação confere cadastro, itens, valores e envio ao Bling. Os impostos (ICMS, IPI, PIS, COFINS) e o CFOP são calculados pelo Bling.</div>';
+  await fxCarregarFila(); const T=FX.fila.slice().sort((a,b)=>(a.p.bling_id?1:0)-(b.p.bling_id?1:0)), ff=FX.nfFF||'todos';
+  const compl=o=>o.v.filter(x=>x.txt!=='Pedido enviado ao Bling').every(x=>x.ok);
+  const env=T.filter(o=>o.p.bling_id).length, nao=T.length-env, ok=T.filter(compl).length, pend=T.length-ok;
+  const L=T.filter(o=>ff==='todos'||(ff==='enviados'&&o.p.bling_id)||(ff==='nao'&&!o.p.bling_id)||(ff==='ok'&&compl(o))||(ff==='pend'&&!compl(o)));
+  const rows=L.map(o=>{ const c=fxJ(o.p.cliente_snapshot), falta=o.v.filter(x=>!x.ok&&x.txt!=='Pedido enviado ao Bling'), et=fxNfEtapa(o);
+    return '<tr'+(o.p.bling_id?'':' style="background:#FBEDEA;"')+'>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
+      +fxTd('<span style="font-weight:bold;color:'+et.cor+';">'+nfEsc(o.p.bling_id?'Enviado ao Bling':'⚠ Não enviado ao Bling')+'</span>'+(o.p.bling_id?'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(et.txt)+'</div>':''))
+      +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Cadastro completo</span>')
+      +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+(o.p.bling_id?'<button class="bsm bsm-w" onclick="fxNfAbrir(\''+nfEsc(o.p.id)+'\')">Conferir / emitir</button>':'<span style="font-size:10px;color:var(--txt-mid);">Enviar ao Bling na tela do pedido</span>'))+'</tr>'; });
+  const k=(t,v,c,ch)=>fxKpiF(t,v,c,ch,ff,'fxNfFiltraFila');
+  el.innerHTML=fxTit('A faturar','Pedidos fechados do novo fluxo que ainda não têm NF emitida. Clique em um quadro para filtrar a lista; clique de novo para ver todos.','<button class="bsm bsm-w" onclick="fxVerificarBling()">Verificar no Bling</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+k('Pedidos a faturar',T.length,null,'todos')+k('Enviados ao Bling',env,'#1F5C2E','enviados')+k('Não enviados ao Bling',nao,nao?'#B03A2E':'#1F5C2E','nao')+k('Cadastro completo',ok,'#1F5C2E','ok')+k('Com pendência',pend,pend?'#B9770E':'#1F5C2E','pend')+'</div>'
+   +fxCard('Pedidos fechados sem NF'+(ff!=='todos'?' · filtro: '+({enviados:'enviados ao Bling',nao:'não enviados ao Bling',ok:'cadastro completo',pend:'com pendência'})[ff]:'')+' ('+L.length+')',fxTab([['Pedido'],['Cliente'],['Canal'],['Total','right'],['Bling'],['Cadastro'],['']],rows,980))
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">'+(FX.filaAnteriores?FX.filaAnteriores+' pedido(s) fechados antes do início do novo fluxo (12/11) ficam de fora: já foram faturados e estão nos lançamentos e no Bling. ':'')+'Pedidos com NF emitida vão para Notas emitidas. Impostos e CFOP são calculados pelo Bling.</div>';
 };
-async function fxVerificarBling(){
-  showToast('Consultando o Bling…',false,true);
-  try{ const r=await fetch(VERCEL_URL+'/api/bling-nf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}), j=await r.json(); if(!r.ok) throw new Error(j.error||'erro');
-    showToast((j.emitidas&&j.emitidas.length)?(j.emitidas.length+' NF(s) encontrada(s)'):'Nenhuma NF nova no Bling',true); fxRefresh();
-  }catch(e){ showToast('Erro: '+e.message); }
+async function fxVerificarBling(silencioso){
+  if(!silencioso) showToast('Consultando o Bling…',false,true);
+  try{ let achadas=0;
+    for(let i=0;i<6;i++){ const r=await fetch(VERCEL_URL+'/api/bling-nf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}), j=await r.json(); if(!r.ok) throw new Error(j.error||'erro'); achadas+=(j.emitidas||[]).length; if((j.verificados||0)<12) break; }
+    if(!silencioso) showToast(achadas?(achadas+' NF(s) encontrada(s)'):'Verificação concluída',true); fxRefresh();
+  }catch(e){ if(!silencioso) showToast('Erro: '+e.message); }
 }
 async function fxNfSimular(id,simular){
   const out=document.getElementById('fx-nf-res'); if(out) out.textContent=simular?'Simulando…':'Gerando no Bling…';
@@ -20239,21 +20258,61 @@ async function fxNfFlag(v){
   if(!confirm(v?'Liberar a geração de NF no Bling a partir do sistema? A nota só será gerada quando alguém clicar em Gerar NF.':'Bloquear a geração de NF pelo sistema?')) return;
   try{ await dbCall('upsert','financeiro_config',{data:{chave:'nf_emissao_ativa',valor:v?1:0},onConflict:'chave'}); try{ audit('editar','Geração de NF pelo sistema '+(v?'liberada':'bloqueada'),'financeiro'); }catch(e){} fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
 }
+function fxNfDetalheHtml(o){
+  const ativa=FX.cfg.nf_emissao_ativa===1, c=fxJ(o.p.cliente_snapshot), it=fxJ(o.p.itens_snapshot), itens=Array.isArray(it)?it:[], ok=o.v.every(x=>x.ok), et=fxNfEtapa(o), podeGerar=ativa&&ok&&CU?.role==='admin'&&et.k!=='nf_gerada';
+  return '<div class="ft-grid">'
+   +fxCard('Situação no Bling','<div style="font-size:13px;font-weight:bold;color:'+et.cor+';margin-bottom:4px;">'+nfEsc(et.txt)+'</div><div style="font-size:11px;color:var(--txt-mid);">'+(et.k==='pedido_venda'?'O pedido está no Bling como pedido de venda. Falta gerar a NF.':et.k==='nf_gerada'?'A NF já existe no Bling. Falta emitir/autorizar lá; o sistema recebe número, PDF e XML na próxima verificação.':'Ainda não verificado. Use Verificar no Bling.')+(o.f&&o.f.nf_verificado_em?'<br>Última verificação: '+new Date(o.f.nf_verificado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+'</div>')
+   +fxCard('Destinatário','<div style="font-size:12px;line-height:1.7;"><b>'+nfEsc(c.razao||'')+'</b>'+(c.fantasia?' ('+nfEsc(c.fantasia)+')':'')+'<br>'+(c.cnpj?'CNPJ '+nfEsc(c.cnpj):'CPF '+nfEsc(c.cpf||'—'))+(c.ie?' · IE '+nfEsc(c.ie):' · IE não informada')+'<br>'+nfEsc(c.end||'—')+'<br>'+nfEsc(c.cidade||'')+' · CEP '+nfEsc(c.cep||'—')+'<br>'+nfEsc(c.email||'sem e-mail')+'</div>')
+   +fxCard('Operação e pagamento','<div style="font-size:12px;line-height:1.7;">Pedido <b>'+nfEsc(o.p.id)+'</b> · '+nfEsc(String(o.p.tipo||'').toUpperCase())+'<br>Pagamento: '+nfEsc(o.p.fat_forma||'—')+(o.p.fat_parcelas?' em '+nfEsc(String(o.p.fat_parcelas))+'x':'')+'<br>Natureza, série e CFOP: definidos pelo Bling conforme a conta e a UF do cliente.<br>Impostos calculados pelo Bling ao gerar a nota.</div>')+'</div>'
+   +fxCard('Itens',fxTab([['Código'],['Descrição'],['Qtd','right'],['Unitário','right'],['Total','right']],itens.map(x=>'<tr>'+fxTd(nfEsc(x.cod||''))+fxTd(nfEsc(x.nome||''))+fxTd(nfEsc(String(x.qty||'')),'right')+fxTd(fmtBRL(x.price||0),'right')+fxTd(fmtBRL(x.total||0),'right')+'</tr>'),560)+'<div style="text-align:right;font-weight:bold;margin-top:6px;">Total do pedido: '+fmtBRL(o.p.total)+'</div>')
+   +fxCard('Validação',o.v.map(x=>'<div style="font-size:12px;color:'+(x.ok?'#1F5C2E':'#B03A2E')+';">'+(x.ok?'✓':'✗')+' '+nfEsc(x.txt)+'</div>').join(''))
+   +fxCard('Emitir','<div style="font-size:12px;margin-bottom:8px;">Geração pelo sistema: <b style="color:'+(ativa?'#1F5C2E':'#B03A2E')+';">'+(ativa?'liberada':'bloqueada')+'</b>'+(CU?.role==='admin'?' · <a href="#" onclick="fxNfFlag('+(ativa?0:1)+');return false;">'+(ativa?'bloquear':'liberar')+'</a>':'')+'. A simulação confere tudo sem criar nada no Bling.'+(et.k==='nf_gerada'?' <b>Este pedido já tem NF no Bling: não gere outra.</b>':'')+'</div>'
+     +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="bsm bsm-w" onclick="fxNfSimular(\''+nfEsc(o.p.id)+'\',true)">Simular emissão</button>'
+     +'<button class="btn-grn" style="padding:7px 14px;'+(podeGerar?'':'opacity:.45;cursor:not-allowed;')+'" '+(podeGerar?'onclick="if(confirm(\'Gerar a NF deste pedido no Bling? Depois disso a nota segue o fluxo do Bling.\'))fxNfSimular(\''+nfEsc(o.p.id)+'\',false)"':'disabled')+'>Gerar NF no Bling</button></div><div id="fx-nf-res" style="margin-top:8px;"></div>');
+}
+function fxNfAbrir(id){
+  const o=(FX.fila||[]).find(x=>x.p.id===id); if(!o) return;
+  fxNfFechar(); const d=document.createElement('div'); d.id='fx-nf-modal';
+  d.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px;';
+  d.onclick=e=>{ if(e.target===d) fxNfFechar(); };
+  const c=fxJ(o.p.cliente_snapshot);
+  d.innerHTML='<div style="background:var(--white);border-radius:10px;max-width:880px;width:100%;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.3);"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;"><div><div style="font-size:16px;font-weight:bold;color:var(--wine);">Emissão de NF · '+nfEsc(o.p.id)+'</div><div style="font-size:12px;color:var(--txt-mid);">'+nfEsc(c.razao||'')+' · '+fmtBRL(o.p.total)+'</div></div><button class="bsm bsm-w" onclick="fxNfFechar()">Fechar ✕</button></div>'+fxNfDetalheHtml(o)+'</div>';
+  document.body.appendChild(d);
+}
+function fxNfFechar(){ const d=document.getElementById('fx-nf-modal'); if(d) d.remove(); }
+function fxNfFiltraEmitir(chave){ FX.nfEF=(FX.nfEF===chave?'todos':chave); fxRefresh(); }
 FINX['fin-t-nf-emitir']=async el=>{
-  await fxCarregarFila(); const L=FX.fila; if(!FX.nfSel&&L.length) FX.nfSel=L[0].p.id;
-  const o=L.find(x=>x.p.id===FX.nfSel), ativa=FX.cfg.nf_emissao_ativa===1;
-  const sel='<select class="lf" style="width:auto;max-width:360px;margin:0;" onchange="FX.nfSel=this.value;fxRefresh()">'+L.map(x=>'<option value="'+nfEsc(x.p.id)+'"'+(x.p.id===FX.nfSel?' selected':'')+'>'+nfEsc(x.p.id+' · '+(fxJ(x.p.cliente_snapshot).razao||''))+'</option>').join('')+'</select>';
-  let corpo='<div style="padding:16px;color:var(--txt-mid);">Nenhum pedido aguardando NF.</div>';
-  if(o){ const c=fxJ(o.p.cliente_snapshot), it=fxJ(o.p.itens_snapshot), itens=Array.isArray(it)?it:[], ok=o.v.every(x=>x.ok);
-    corpo='<div class="ft-grid">'
-     +fxCard('Destinatário','<div style="font-size:12px;line-height:1.7;"><b>'+nfEsc(c.razao||'')+'</b>'+(c.fantasia?' ('+nfEsc(c.fantasia)+')':'')+'<br>'+(c.cnpj?'CNPJ '+nfEsc(c.cnpj):'CPF '+nfEsc(c.cpf||'—'))+(c.ie?' · IE '+nfEsc(c.ie):' · IE não informada')+'<br>'+nfEsc(c.end||'—')+'<br>'+nfEsc(c.cidade||'')+' · CEP '+nfEsc(c.cep||'—')+'<br>'+nfEsc(c.email||'sem e-mail')+'</div>')
-     +fxCard('Operação e pagamento','<div style="font-size:12px;line-height:1.7;">Pedido <b>'+nfEsc(o.p.id)+'</b> · '+nfEsc(String(o.p.tipo||'').toUpperCase())+'<br>Pagamento: '+nfEsc(o.p.fat_forma||'—')+(o.p.fat_parcelas?' em '+nfEsc(String(o.p.fat_parcelas))+'x':'')+'<br>Natureza da operação, série e CFOP: definidos pelo Bling conforme a conta e a UF do cliente.<br>Impostos: calculados pelo Bling ao gerar a nota (ICMS, IPI, PIS, COFINS).</div>')+'</div>'
-     +fxCard('Itens',fxTab([['Código'],['Descrição'],['Qtd','right'],['Unitário','right'],['Total','right']],itens.map(x=>'<tr>'+fxTd(nfEsc(x.cod||''))+fxTd(nfEsc(x.nome||''))+fxTd(nfEsc(String(x.qty||'')),'right')+fxTd(fmtBRL(x.price||0),'right')+fxTd(fmtBRL(x.total||0),'right')+'</tr>'),640)+'<div style="text-align:right;font-weight:bold;margin-top:6px;">Total do pedido: '+fmtBRL(o.p.total)+'</div>')
-     +fxCard('Validação',o.v.map(x=>'<div style="font-size:12px;color:'+(x.ok?'#1F5C2E':'#B03A2E')+';">'+(x.ok?'✓':'✗')+' '+nfEsc(x.txt)+'</div>').join(''))
-     +fxCard('Emitir','<div style="font-size:12px;margin-bottom:8px;">Geração pelo sistema: <b style="color:'+(ativa?'#1F5C2E':'#B03A2E')+';">'+(ativa?'liberada':'bloqueada')+'</b>'+(CU?.role==='admin'?' · <a href="#" onclick="fxNfFlag('+(ativa?0:1)+');return false;">'+(ativa?'bloquear':'liberar')+'</a>':'')+'. A simulação confere tudo sem criar nada no Bling.</div>'
-       +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="bsm bsm-w" onclick="fxNfSimular(\''+nfEsc(o.p.id)+'\',true)">Simular emissão</button>'
-       +'<button class="btn-grn" style="padding:7px 14px;'+((ativa&&ok&&CU?.role==='admin')?'':'opacity:.45;cursor:not-allowed;')+'" '+((ativa&&ok&&CU?.role==='admin')?'onclick="if(confirm(\'Gerar a NF deste pedido no Bling? Depois disso a nota segue o fluxo do Bling.\'))fxNfSimular(\''+nfEsc(o.p.id)+'\',false)"':'disabled')+'>Gerar NF no Bling</button></div><div id="fx-nf-res" style="margin-top:8px;"></div>'); }
-  el.innerHTML=fxTit('Emissão de NF','Confira o que vai na nota e, quando estiver liberado, gere no Bling.',sel)+corpo;
+  fxNfFechar(); await fxCarregarFila(); const T=FX.fila.filter(o=>o.p.bling_id), ff=FX.nfEF||'todos';
+  if(!FX.nfCls&&T.some(o=>!o.f||!o.f.nf_etapa)){ FX.nfCls=1; fxVerificarBling(true); }
+  const nV=T.filter(x=>fxNfEtapa(x).k==='pedido_venda').length, nG=T.filter(x=>fxNfEtapa(x).k==='nf_gerada').length, nN=T.length-nV-nG;
+  const L=T.filter(o=>ff==='todos'||(ff==='venda'&&fxNfEtapa(o).k==='pedido_venda')||(ff==='nfger'&&fxNfEtapa(o).k==='nf_gerada')||(ff==='ver'&&fxNfEtapa(o).k==='nao_verificado'));
+  const rows=L.map(o=>{ const c=fxJ(o.p.cliente_snapshot), et=fxNfEtapa(o), falta=o.v.filter(x=>!x.ok);
+    return '<tr style="cursor:pointer;" onclick="fxNfAbrir(\''+nfEsc(o.p.id)+'\')">'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(fmtBRL(o.p.total),'right')+fxTd('<span style="color:'+et.cor+';font-weight:bold;">'+nfEsc(et.txt)+'</span>')
+      +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.length+' pendência(s)</span>':'<span style="color:#1F5C2E;font-weight:bold;">Pronto</span>')+fxTd('<button class="bsm bsm-w" onclick="event.stopPropagation();fxNfAbrir(\''+nfEsc(o.p.id)+'\')">Abrir</button>')+'</tr>'; });
+  const k=(t,v,c,ch)=>fxKpiF(t,v,c,ch,ff,'fxNfFiltraEmitir');
+  el.innerHTML=fxTit('Emitir NF','Pedidos já enviados ao Bling que aguardam NF. Clique em um pedido para abrir os dados e emitir.','<button class="bsm bsm-w" onclick="FX.nfCls=1;fxVerificarBling()">Verificar no Bling</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+k('Pendentes de emissão',T.length,null,'todos')+k('Pedido de venda (sem NF)',nV,'#B9770E','venda')+k('NF gerada, falta emitir',nG,'#1F5C2E','nfger')+k('A verificar',nN,null,'ver')+'</div>'
+   +fxCard('Pedidos pendentes de emissão ('+L.length+')',fxTab([['Pedido'],['Cliente'],['Total','right'],['Situação no Bling'],['Validação'],['']],rows,820))
+   +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Pedidos fechados antes do novo fluxo e as notas já emitidas não aparecem aqui.</div>';
+};
+/* ---------- Notas emitidas: histórico de NF de venda dos pedidos do sistema ---------- */
+FINX['fin-t-nf-hist']=async el=>{
+  try{ await carregarFluxo(); }catch(e){}
+  const q=(FX.nhq||'').toLowerCase(), per=FX.nhp||'todos';
+  const base=S.pedidos().filter(p=>!p.isAmostra&&fluxoCache[p.id]&&fluxoCache[p.id].nf_status==='emitida'&&fluxoCache[p.id].nf_numero);
+  const ini=per==='todos'?'':(()=>{ const d=new Date(); d.setDate(d.getDate()-Number(per)); return d.toISOString().slice(0,10); })();
+  const dtNF=p=>String(fluxoCache[p.id].nf_data||fluxoCache[p.id].nf_emitida_em||'').slice(0,10);
+  let L=base.filter(p=>(!ini||dtNF(p)>=ini)&&(!q||((p.cliente&&p.cliente.razao||'')+' '+p.id+' '+fluxoCache[p.id].nf_numero).toLowerCase().includes(q))).sort((a,b)=>dtNF(b).localeCompare(dtNF(a)));
+  const tot=L.reduce((s,p)=>s+fxN(p.total),0), semXml=L.filter(p=>!fluxoCache[p.id].nf_xml_url).length, semPdf=L.filter(p=>!fluxoCache[p.id].nf_pdf_url).length, pode=podeNF();
+  const rows=L.slice(0,300).map(p=>{ const f=fluxoCache[p.id], pdf=nfUrl(f.nf_pdf_url), xml=nfUrl(f.nf_xml_url);
+    const bt=(u,t)=>u?'<a class="bsm bsm-w" href="'+u+'" target="_blank" rel="noopener" style="text-decoration:none;">'+t+'</a> ':'<span style="font-size:10px;color:#B9770E;">'+t+' pendente</span> ';
+    return '<tr>'+fxTd('<b>NF '+nfEsc(f.nf_numero)+'</b>'+(f.nf_serie?' · série '+nfEsc(f.nf_serie):''))+fxTd(nfEsc(dtNF(p).split('-').reverse().join('/')||'—'))+fxTd('<b>'+nfEsc((p.cliente&&p.cliente.razao)||'—')+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(p.id)+' · '+nfEsc(p.vendedorName||'')+'</div>')+fxTd(fmtBRL(p.total||0),'right')
+      +fxTd(bt(pdf,'PDF')+bt(xml,'XML')+(pode&&f.nf_manual?'<span style="font-size:10px;color:var(--txt-mid);">informada à mão</span> ':''))+fxTd(pode?'<button class="bsm bsm-w" onclick="nfAbrirModal(\''+nfEsc(p.id)+'\')">✎ Editar</button>':'')+'</tr>'; });
+  const selP='<select class="lf" style="width:auto;margin:0;" onchange="FX.nhp=this.value;fxRefresh()">'+[['todos','Todo o histórico'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['365','Último ano']].map(x=>'<option value="'+x[0]+'"'+(per===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>';
+  el.innerHTML=fxTit('Notas emitidas','Histórico das NFs de venda de mercadoria ligadas a pedidos do sistema, com PDF e XML. Notas de importação, remessa para armazenagem e outras não entram aqui.',selP+'<input class="lf" style="width:210px;margin:0;" placeholder="Buscar cliente, pedido ou nº da NF" value="'+nfEsc(FX.nhq||'')+'" onchange="FX.nhq=this.value;fxRefresh()"><button class="bsm bsm-w" onclick="fxVerificarBling().then(()=>fxRefresh())">Buscar XML/PDF no Bling</button>')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Notas no período',String(L.length))+fxKpi('Valor faturado',fmtBRL(tot))+fxKpi('Sem XML',String(semXml),semXml?'#B9770E':'#1F5C2E')+fxKpi('Sem PDF',String(semPdf),semPdf?'#B9770E':'#1F5C2E')+'</div>'
+   +fxCard('Notas de venda',fxTab([['Nota'],['Emissão'],['Cliente / pedido'],['Valor','right'],['Arquivos'],['']],rows,900))
+   +'<div style="font-size:11px;color:var(--txt-mid);">Mostra até 300 notas, das mais recentes para as mais antigas. Só entram notas de saída ligadas a um pedido do sistema (amostras e bonificações ficam de fora).</div>';
 };
 
 /* ---------- Etapa 6: Contabilidade ---------- */
@@ -20356,7 +20415,7 @@ FINX['fin-t-rc-pag']=async el=>{
   const pode=podeNF(), L=fxRcbFiltro(fxRcbBase().filter(p=>!p.isAmostra&&cobAvista(p)&&(fluxoCache[p.id]||{}).pagamento_status!=='confirmado')).sort((a,b)=>(fxRcbDias(b)||0)-(fxRcbDias(a)||0));
   const tot=L.reduce((s,p)=>s+fxN(p.total),0), semNF=L.filter(p=>(fluxoCache[p.id]||{}).nf_status!=='emitida').length;
   const rows=L.map(p=>{ const f=fluxoCache[p.id], d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p))+fxTd(fmtBRL(p.total||0),'right')+fxTd(nfEsc(FXRC_FORMA[f.pagamento_forma||(p.faturamento&&p.faturamento.forma)]||'—'))+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBaixa(\''+nfEsc(p.id)+'\',0)">Lançar comprovante</button>':'—')+'</tr>'; });
-  el.innerHTML=fxTit('Aguardando pagamento','Pedidos pagos à vista (Pix, transferência ou cartão) que ainda esperam o comprovante. Ao lançar o comprovante, o pagamento fica confirmado e o pedido segue para a Logística (se a NF já estiver emitida).',fxRcbBusca())
+  el.innerHTML=fxTit('Aguardando comprovante de pagamento','Pedidos pagos à vista (Pix, transferência ou cartão) que ainda esperam o comprovante. Ao lançar o comprovante, o pagamento fica confirmado e o pedido segue para a Logística (se a NF já estiver emitida).',fxRcbBusca())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Pedidos aguardando',String(L.length),L.length?'#B9770E':'#1F5C2E')+fxKpi('Valor aguardando',fmtBRL(tot))+fxKpi('Ainda sem NF',String(semNF))+'</div>'
    +fxCard('Pedidos à vista sem comprovante',fxTab([['Cliente / pedido'],['Valor','right'],['Forma'],['Nota fiscal'],['Esperando'],['Ação']],rows,860))
    +'<div style="font-size:11px;color:var(--txt-mid);">Quem lança: Financeiro e Adm de Vendas. O comprovante é obrigatório. Amostras e bonificações não aparecem aqui: precisam só da NF.</div>';
@@ -20366,7 +20425,7 @@ FINX['fin-t-rc-bol']=async el=>{
   const pode=podeNF(), L=fxRcbFiltro(fxRcbBase().filter(p=>{ if(p.isAmostra||cobAvista(p)) return false; const ps=cobParcelas(p); return !ps.length||!ps.every(x=>x.row&&x.row.arquivo_url); })).sort((a,b)=>(fxRcbDias(b)||0)-(fxRcbDias(a)||0));
   const tot=L.reduce((s,p)=>s+fxN(p.total),0), semNF=L.filter(p=>(fluxoCache[p.id]||{}).nf_status!=='emitida').length;
   const rows=L.map(p=>{ const ps=cobParcelas(p), com=ps.filter(x=>x.row&&x.row.arquivo_url).length, d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p))+fxTd(fmtBRL(p.total||0),'right')+fxTd(ps.length?com+' de '+ps.length+' anexados':'<span style="color:#B03A2E;">sem parcelas definidas</span>')+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBoletos(\''+nfEsc(p.id)+'\')">Anexar boletos</button>':'—')+'</tr>'; });
-  el.innerHTML=fxTit('Aguardando boleto','Pedidos a prazo em que falta o boleto de alguma parcela. O pedido é liberado para a Logística quando a NF está emitida e todos os boletos estão anexados.',fxRcbBusca())
+  el.innerHTML=fxTit('Aguardando emissão de boleto','Pedidos a prazo em que falta o boleto de alguma parcela. O pedido é liberado para a Logística quando a NF está emitida e todos os boletos estão anexados.',fxRcbBusca())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Pedidos aguardando',String(L.length),L.length?'#B9770E':'#1F5C2E')+fxKpi('Valor dos pedidos',fmtBRL(tot))+fxKpi('Ainda sem NF',String(semNF))+'</div>'
    +fxCard('Pedidos a prazo com boleto pendente',fxTab([['Cliente / pedido'],['Valor','right'],['Boletos'],['Nota fiscal'],['Esperando'],['Ação']],rows,860))
    +'<div style="font-size:11px;color:var(--txt-mid);">Quem anexa: Financeiro e Adm de Vendas. Amostras e bonificações não têm boleto: precisam só da NF.</div>';
