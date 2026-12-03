@@ -288,7 +288,6 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 .ni.grp-hidden{display:none !important;}
 
 /* ── Módulo Financeiro: menu lateral próprio ── */
-.sidebar.fm-on{--wine:#15332d;--wine2:#1f4a41;}
 .fm-head{display:flex;align-items:center;gap:10px;padding:4px 16px 10px;}
 .fm-ico{font-size:22px;line-height:1;}
 .fm-t{font-size:17px;font-weight:700;color:var(--gold);line-height:1.1;}
@@ -311,6 +310,15 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
 .fm-tab{border:none;background:none;padding:8px 14px;font-size:12px;font-weight:600;color:var(--txt-mid);cursor:pointer;border-bottom:3px solid transparent;}
 .fm-tab:hover{color:var(--wine);}
 .fm-tab.on{color:var(--wine);border-bottom-color:var(--gold);}
+.mod-enter-box{padding:4px 0 2px;border-top:1px solid var(--wine2);}
+.mod-enter-t{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold-light);opacity:.6;padding:8px 16px 2px;}
+.mod-enter-box .fm-enter{margin:4px 12px;padding:7px 12px;font-size:12px;}
+body.mod-fin .sidebar,body.mod-fin .topbar{--wine:#0b221d;--wine2:#14352d;}
+body.mod-plan .sidebar,body.mod-plan .topbar{--wine:#15332d;--wine2:#1f4a41;}
+body.mod-adm .sidebar,body.mod-adm .topbar{--wine:#14213d;--wine2:#22345c;}
+body.mod-rh .sidebar,body.mod-rh .topbar{--wine:#2a7fbf;--wine2:#4096d6;--gold:#fff3cf;--gold-light:#ffffff;}
+body.mod-log .sidebar,body.mod-log .topbar{--wine:#a94a0c;--wine2:#c4601b;--gold:#ffe2b8;--gold-light:#fff1de;}
+body[class*="mod-"] .sb-foot .lo-btn,body[class*="mod-"] .sb-user,body[class*="mod-"] #slbl{color:var(--gold-light);}
 .fm-enter{display:flex;align-items:center;justify-content:space-between;margin:6px 12px 10px;padding:10px 12px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:13px;font-weight:700;cursor:pointer;}
 .fm-enter:hover{background:var(--gold);color:var(--wine);}
 @media(max-width:700px){
@@ -441,7 +449,9 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div class="ni" id="nav-crm-regras" onclick="showPage('crm-regras')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Configurar CRM
       </div>
-      <div class="sb-sec" id="sb-log" style="display:none;" data-key="logistica">Logística</div>
+      </nav>
+    <div id="mod-src" style="display:none;">
+<div class="sb-sec" id="sb-log" style="display:none;" data-key="logistica">Logística</div>
       <div class="ni" id="nav-log-dash" onclick="showPage('log-dash')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg>Dashboard Logístico
       </div>
@@ -517,33 +527,90 @@ input.qi:focus,input.ni2:focus{outline:none;border-color:var(--wine);}
       <div class="ni" id="nav-rh-home" onclick="showPage('rh-home')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Recursos Humanos <span class="rpill rp-a">ADM</span>
       </div>
-    </nav>
-    <nav class="sb-nav" id="fm-nav" style="display:none;">
+    
+    </div>
+    <nav class="sb-nav" id="mod-nav-fin" style="display:none;">
       <div class="fm-head"><div class="fm-ico">💰</div><div><div class="fm-t">Financeiro</div><div class="fm-s">Módulo</div></div></div>
-      <div class="fm-back" onclick="finModuloSair()">← Voltar ao sistema</div>
-      <div class="ni" id="nav-area-painel" onclick="finArea('painel')" style="display:none;">
+      <div class="fm-back" onclick="modSair()">← Voltar ao sistema</div>
+      <div class="ni" id="mod-area-fin-painel" onclick="modArea('fin','painel')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Painel <span id="nav-fin-hoje-badge" style="display:none;background:var(--red);color:white;font-size:9px;font-weight:bold;border-radius:10px;padding:1px 6px;margin-left:4px;"></span>
       </div>
-      <div class="ni" id="nav-area-faturamento" onclick="finArea('faturamento')" style="display:none;">
+      <div class="ni" id="mod-area-fin-faturamento" onclick="modArea('fin','faturamento')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Faturamento
       </div>
-      <div class="ni" id="nav-area-receber" onclick="finArea('receber')" style="display:none;">
+      <div class="ni" id="mod-area-fin-receber" onclick="modArea('fin','receber')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Receber
       </div>
-      <div class="ni" id="nav-area-pagar" onclick="finArea('pagar')" style="display:none;">
+      <div class="ni" id="mod-area-fin-pagar" onclick="modArea('fin','pagar')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Pagar
       </div>
-      <div class="ni" id="nav-area-banco" onclick="finArea('banco')" style="display:none;">
+      <div class="ni" id="mod-area-fin-banco" onclick="modArea('fin','banco')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-7 10 7"/></svg>Banco
       </div>
-      <div class="ni" id="nav-area-contab" onclick="finArea('contab')" style="display:none;">
+      <div class="ni" id="mod-area-fin-contab" onclick="modArea('fin','contab')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5z"/><path d="M4 19.5V22h16"/></svg>Contabilidade
       </div>
-      <div class="ni" id="nav-area-config" onclick="finArea('config')" style="display:none;">
+      <div class="ni" id="mod-area-fin-config" onclick="modArea('fin','config')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Configurações
       </div>
-        </nav>
-    <div class="fm-enter" id="fm-enter" style="display:none;" onclick="finModuloAbrir()"><span>💰 Financeiro</span><span>→</span></div>
+      </nav>
+    <nav class="sb-nav" id="mod-nav-log" style="display:none;">
+      <div class="fm-head"><div class="fm-ico">🚚</div><div><div class="fm-t">Logística</div><div class="fm-s">Módulo</div></div></div>
+      <div class="fm-back" onclick="modSair()">← Voltar ao sistema</div>
+      <div class="ni" id="mod-area-log-painel" onclick="modArea('log','painel')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg>Painel
+      </div>
+      <div class="ni" id="mod-area-log-expedicao" onclick="modArea('log','expedicao')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Expedição
+      </div>
+      <div class="ni" id="mod-area-log-estoque" onclick="modArea('log','estoque')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Estoque
+      </div>
+      </nav>
+    <nav class="sb-nav" id="mod-nav-adm" style="display:none;">
+      <div class="fm-head"><div class="fm-ico">🏛️</div><div><div class="fm-t">Administração</div><div class="fm-s">Módulo</div></div></div>
+      <div class="fm-back" onclick="modSair()">← Voltar ao sistema</div>
+      <div class="ni" id="mod-area-adm-aprov" onclick="modArea('adm','aprov')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Aprovações
+      </div>
+      <div class="ni" id="mod-area-adm-comercial" onclick="modArea('adm','comercial')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg>Regras comerciais
+      </div>
+      <div class="ni" id="mod-area-adm-integr" onclick="modArea('adm','integr')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22v-5M9 8V2M15 8V2M18 8H6v4a6 6 0 0012 0z"/></svg>Integrações e automação
+      </div>
+      <div class="ni" id="mod-area-adm-acesso" onclick="modArea('adm','acesso')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>Acesso e controle
+      </div>
+      </nav>
+    <nav class="sb-nav" id="mod-nav-plan" style="display:none;">
+      <div class="fm-head"><div class="fm-ico">📊</div><div><div class="fm-t">Planejamento</div><div class="fm-s">Módulo</div></div></div>
+      <div class="fm-back" onclick="modSair()">← Voltar ao sistema</div>
+      <div class="ni" id="mod-area-plan-b2b" onclick="modArea('plan','b2b')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg>Plano comercial B2B
+      </div>
+      <div class="ni" id="mod-area-plan-b2c" onclick="modArea('plan','b2c')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg>Plano comercial B2C
+      </div>
+      <div class="ni" id="mod-area-plan-geral" onclick="modArea('plan','geral')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Consolidado e metas
+      </div>
+      </nav>
+    <nav class="sb-nav" id="mod-nav-rh" style="display:none;">
+      <div class="fm-head"><div class="fm-ico">👥</div><div><div class="fm-t">Recursos Humanos</div><div class="fm-s">Módulo</div></div></div>
+      <div class="fm-back" onclick="modSair()">← Voltar ao sistema</div>
+      <div class="ni" id="mod-area-rh-pessoas" onclick="modArea('rh','pessoas')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Pessoas
+      </div>
+      </nav>
+    <div class="mod-enter-box" id="mod-enter-box">
+      <div class="mod-enter-t">Módulos</div>
+      <div class="fm-enter" id="mod-enter-fin" style="display:none;" onclick="modAbrir('fin')"><span>💰 Financeiro</span><span>→</span></div>
+      <div class="fm-enter" id="mod-enter-log" style="display:none;" onclick="modAbrir('log')"><span>🚚 Logística</span><span>→</span></div>
+      <div class="fm-enter" id="mod-enter-adm" style="display:none;" onclick="modAbrir('adm')"><span>🏛️ Administração</span><span>→</span></div>
+      <div class="fm-enter" id="mod-enter-plan" style="display:none;" onclick="modAbrir('plan')"><span>📊 Planejamento</span><span>→</span></div>
+      <div class="fm-enter" id="mod-enter-rh" style="display:none;" onclick="modAbrir('rh')"><span>👥 Recursos Humanos</span><span>→</span></div>
+    </div>
     <div class="sb-foot">
       <div class="sb-user" id="sb-user"></div>
       <div style="font-size:9px;color:var(--txt-mid);margin-bottom:7px;"><span class="sdot" id="sdot"></span> <span id="slbl">Local</span></div>
@@ -6589,48 +6656,58 @@ function menuPermitido(k){
   if(g&&k==='aprovacoes'&&!ehVisaoTotal())return true;
   return permissoesCache[CU?.user]?.[k]===true;
 }
-// ── Módulo Financeiro: troca o menu lateral inteiro (como um sistema dentro do sistema) ──
-let FM_ON=false, FM_VOLTAR='dash';
-function finModuloPodeVer(){ return CU?.role==='admin' || finKeys().some(k=>menuPermitido(k)); }
-function finModuloMostrar(on){
-  const mn=document.getElementById('main-nav'), fn=document.getElementById('fm-nav'), en=document.getElementById('fm-enter'), sb=document.querySelector('.sidebar');
-  if(!mn||!fn) return;
-  FM_ON=on;
-  mn.style.display=on?'none':''; fn.style.display=on?'':'none';
-  if(en) en.style.display=on?'none':(finModuloPodeVer()?'flex':'none');
-  if(sb) sb.classList.toggle('fm-on',on);
-  const t=document.querySelector('.topbar-t'), st=document.querySelector('.topbar-s');
-  if(t) t.textContent=on?"Wine's Gallery · Financeiro":"Wine's Gallery";
-  if(st) st.textContent=on?'Receber, pagar, banco e fiscal em um só lugar':'Importadora de Vinhos Boutique e de Rótulos Exclusivos';
+// ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-dashboard", "Dashboard"], ["fin-receitas", "Fluxo de caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "Fila e validação"], ["fin-t-nf-emitir", "Emissão de NF"], ["fin-t-boleto", "Boletos"], ["fin-t-link", "Links de pagamento"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-pag-pedido", "Pagamentos dos pedidos"], ["fin-t-atraso", "Em atraso"], ["fin-cobranca", "Cobrança"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-despesas", "Lançar e contas a pagar"], ["fin-t-fornec", "Fornecedores e custos fixos"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-frete", "Frete a conciliar"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato e lançamentos"], ["fin-t-concil", "Conciliação automática"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-plano", "Plano de contas"], ["fin-t-ctb-cc", "Centros de custo"], ["fin-t-ctb-regras", "Regras de classificação"], ["fin-t-ctb-fechamento", "Fechamento do mês"], ["fin-t-ctb-contador", "Envio ao contador"], ["fin-t-ctb-relat", "Relatórios"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}, {"k": "log", "t": "Logística", "ic": "🚚", "s": "Envios, estoque e documentos ao vendedor", "areas": [{"k": "painel", "t": "Painel", "ic": "chart", "tabs": [["log-dash", "Dashboard logístico"]]}, {"k": "expedicao", "t": "Expedição", "ic": "truck", "tabs": [["log-envios", "Envios"], ["docs-vendedor", "NF e boletos ao vendedor"]]}, {"k": "estoque", "t": "Estoque", "ic": "box", "tabs": [["estoque", "Estoque"]]}]}, {"k": "adm", "t": "Administração", "ic": "🏛️", "s": "Aprovações, regras comerciais, integrações e acessos", "areas": [{"k": "aprov", "t": "Aprovações", "ic": "check", "tabs": [["aprovacoes", "Aprovações"]]}, {"k": "comercial", "t": "Regras comerciais", "ic": "tag", "tabs": [["politica", "Política comercial"], ["campanhas", "Campanhas comerciais"], ["bonificacao", "Bonificações"], ["comissoes", "Comissões"], ["catalogo", "Catálogo de produtos"], ["questionario", "Questionário"]]}, {"k": "integr", "t": "Integrações e automação", "ic": "plug", "tabs": [["automacoes", "Automações"], ["sync-bling", "Sync Bling"], ["retro-pipeline", "Revisão do pipeline"]]}, {"k": "acesso", "t": "Acesso e controle", "ic": "lock", "tabs": [["users", "Usuários"], ["permissoes", "Permissões"], ["audit", "Log de auditoria"]]}]}, {"k": "plan", "t": "Planejamento", "ic": "📊", "s": "Planos comerciais, consolidados e metas", "areas": [{"k": "b2b", "t": "Plano comercial B2B", "ic": "chart", "tabs": [["plano-comercial", "Parâmetros"], ["plano-comercial-consolidado", "Consolidado"]]}, {"k": "b2c", "t": "Plano comercial B2C", "ic": "chart", "tabs": [["plano-b2c-premissas", "Premissas", "nav-plan-home"], ["plano-b2c-consolidado", "Consolidada"]]}, {"k": "geral", "t": "Consolidado e metas", "ic": "target", "tabs": [["plano-geral-consolidado", "Consolidado geral"], ["metas-vendedor", "Metas por vendedor"]]}]}, {"k": "rh", "t": "Recursos Humanos", "ic": "👥", "s": "Cadastro, folha e projeção de pessoas", "areas": [{"k": "pessoas", "t": "Pessoas", "ic": "users", "tabs": [["rh-home", "Cadastro, folha e projeção"]]}]}];
+let MOD_ON=null, MOD_VOLTAR='dash';
+function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
+function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
+function modTabVis(t){
+  const el=document.getElementById(t[2]||('nav-'+t[0]));
+  if(el) return el.style.display!=='none';
+  return CU?.role==='admin'||menuPermitido(t[0]);
 }
-function finModuloAbrir(){
-  const k=finKeys().find(k=>menuPermitido(k)||CU?.role==='admin'); if(!k) return;
-  showPage(k);
+function modAreaTabs(a){ return a.tabs.filter(modTabVis); }
+function modTemAcesso(m){ return m.areas.some(a=>modAreaTabs(a).length); }
+function modMostrar(k){
+  const mn=document.getElementById('main-nav'), bx=document.getElementById('mod-enter-box'); if(!mn) return;
+  MOD_ON=k;
+  mn.style.display=k?'none':''; if(bx) bx.style.display=k?'none':'';
+  MODS.forEach(m=>{ const n=document.getElementById('mod-nav-'+m.k); if(n) n.style.display=(m.k===k)?'':'none'; });
+  MODS.forEach(m=>document.body.classList.remove('mod-'+m.k)); if(k) document.body.classList.add('mod-'+k);
+  const mm=MODS.find(m=>m.k===k), t=document.querySelector('.topbar-t'), st=document.querySelector('.topbar-s');
+  if(t) t.textContent=mm?"Wine's Gallery · "+mm.t:"Wine's Gallery";
+  if(st) st.textContent=mm?mm.s:'Importadora de Vinhos Boutique e de Rótulos Exclusivos';
 }
-function finModuloSair(){ showPage(FM_VOLTAR||'dash'); }
-function finModuloSync(name){
-  const dentro=String(name).indexOf('fin-')===0;
-  if(!dentro) FM_VOLTAR=name;
-  if(dentro!==FM_ON) finModuloMostrar(dentro);
-  finTabsRender(name);
+function modAbrir(k){
+  const m=MODS.find(x=>x.k===k); if(!m) return;
+  for(const a of m.areas){ const t=modAreaTabs(a)[0]; if(t){ showPage(t[0]); return; } }
 }
-// ── Telas e áreas do módulo Financeiro ──
-const FIN_AREAS=[{"k": "painel", "t": "Painel", "tabs": [["fin-hoje", "Hoje"], ["fin-dashboard", "Dashboard"], ["fin-receitas", "Fluxo de caixa"]]}, {"k": "faturamento", "t": "Faturamento", "tabs": [["fin-t-nf-fila", "Fila e validação"], ["fin-t-nf-emitir", "Emissão de NF"], ["fin-t-boleto", "Boletos"], ["fin-t-link", "Links de pagamento"], ["fin-nf", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "tabs": [["fin-t-pag-pedido", "Pagamentos dos pedidos"], ["fin-t-atraso", "Em atraso"], ["fin-cobranca", "Cobrança"]]}, {"k": "pagar", "t": "Pagar", "tabs": [["fin-despesas", "Lançar e contas a pagar"], ["fin-t-fornec", "Fornecedores e custos fixos"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-frete", "Frete a conciliar"]]}, {"k": "banco", "t": "Banco", "tabs": [["fin-lanc", "Extrato e lançamentos"], ["fin-t-concil", "Conciliação automática"]]}, {"k": "contab", "t": "Contabilidade", "tabs": [["fin-t-ctb-plano", "Plano de contas"], ["fin-t-ctb-cc", "Centros de custo"], ["fin-t-ctb-regras", "Regras de classificação"], ["fin-t-ctb-fechamento", "Fechamento do mês"], ["fin-t-ctb-contador", "Envio ao contador"], ["fin-t-ctb-relat", "Relatórios"]]}, {"k": "config", "t": "Configurações", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}];
-function finKeys(){ return FIN_AREAS.reduce((a,x)=>a.concat(x.tabs.map(t=>t[0])),[]); }
-function finAreaDe(page){ return FIN_AREAS.find(a=>a.tabs.some(t=>t[0]===page)); }
-function finAreaTabs(a){ return a.tabs.filter(t=>CU?.role==='admin'||menuPermitido(t[0])); }
-function finArea(k){ const a=FIN_AREAS.find(x=>x.k===k); if(!a) return; const t=finAreaTabs(a)[0]; if(t) showPage(t[0]); }
-function finAplicarMenu(){
-  FIN_AREAS.forEach(a=>{ const el=document.getElementById('nav-area-'+a.k); if(el) el.style.display=finAreaTabs(a).length?'flex':'none'; });
+function modArea(k,ak){ const m=MODS.find(x=>x.k===k), a=m&&m.areas.find(x=>x.k===ak); if(!a) return; const t=modAreaTabs(a)[0]; if(t) showPage(t[0]); }
+function modSair(){ showPage(MOD_VOLTAR||'dash'); }
+function modAplicarMenu(){
+  MODS.forEach(m=>{
+    m.areas.forEach(a=>{ const el=document.getElementById('mod-area-'+m.k+'-'+a.k); if(el) el.style.display=modAreaTabs(a).length?'flex':'none'; });
+    const en=document.getElementById('mod-enter-'+m.k); if(en) en.style.display=modTemAcesso(m)?'flex':'none';
+  });
 }
-function finTabsRender(page){
+function modTabsRender(page){
   const bar=document.getElementById('fm-tabs'); if(!bar) return;
-  const a=finAreaDe(page);
-  document.querySelectorAll('#fm-nav .ni').forEach(n=>n.classList.toggle('active',!!a&&n.id==='nav-area-'+a.k));
+  const m=modDe(page), a=m&&modAreaDe(m,page);
+  document.querySelectorAll('.sidebar nav[id^="mod-nav-"] .ni').forEach(n=>n.classList.toggle('active',!!a&&n.id==='mod-area-'+m.k+'-'+a.k));
   if(!a){ bar.style.display='none'; bar.innerHTML=''; return; }
   bar.style.display='flex';
-  bar.innerHTML='<span class="fm-tabs-t">'+nfEsc(a.t)+'</span>'+finAreaTabs(a).map(t=>'<button class="fm-tab'+(t[0]===page?' on':'')+'" onclick="showPage(\''+t[0]+'\')">'+nfEsc(t[1])+'</button>').join('');
+  bar.innerHTML='<span class="fm-tabs-t">'+nfEsc(a.t)+'</span>'+modAreaTabs(a).map(t=>{
+    let bd=''; if(t[0]==='aprovacoes'){ const b=document.getElementById('nav-aprov-badge'); if(b&&b.style.display!=='none'&&b.textContent) bd=' <span class="rpill" style="background:var(--red);color:#fff;">'+nfEsc(b.textContent)+'</span>'; }
+    return '<button class="fm-tab'+(t[0]===page?' on':'')+'" onclick="showPage(\''+t[0]+'\')">'+nfEsc(t[1])+bd+'</button>';
+  }).join('');
 }
+function modSync(name){
+  const m=modDe(name), k=m?m.k:null;
+  if(!m) MOD_VOLTAR=name;
+  if(k!==MOD_ON) modMostrar(k);
+  modTabsRender(name);
+}
+// ── Telas desenhadas do módulo Financeiro ──
 const FIN_ST={cons:['Em construção · dá para fazer agora','ft-cons'],c6:['Estrutura agora · automático com o C6','ft-c6'],bling:['Depende do Bling (permissão de notas)','ft-bling']};
 const FIN_TELAS={
  "fin-t-pag-pedido": {
@@ -7106,8 +7183,7 @@ function aplicarMenusAdm(){
   if(sb) sb.style.display=(isAdmin||MENUS_ADM.some(m=>menuPermitido(m.key)))?'block':'none';
   const sbl=document.getElementById('sb-log');
   if(sbl) sbl.style.display=(isAdmin||menuPermitido('log-envios')||menuPermitido('docs-vendedor'))?'block':'none';
-  finAplicarMenu();
-  const fme=document.getElementById('fm-enter'); if(fme&&!FM_ON) fme.style.display=finModuloPodeVer()?'flex':'none';
+  modAplicarMenu();
   const sbp=document.getElementById('sb-plan');
   const planKeys=['plan-home','plano-b2c-consolidado','plano-geral-consolidado','plano-comercial','plano-comercial-consolidado','metas-vendedor'];
   const planVisivel=isAdmin||planKeys.some(k=>menuPermitido(k));
@@ -8295,7 +8371,7 @@ async function tpExcluir(id){
   catch(e){ showToast('Erro: '+e.message); }
 }
 function showPage(name){
-  try{ finModuloSync(name); }catch(e){}
+  try{ modSync(name); }catch(e){}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
   document.getElementById('page-'+name).classList.add('active');
