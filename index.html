@@ -3326,16 +3326,33 @@ const CAT=[
 // ══════════════════════════════════════════════
 // SUPABASE (via proxy Vercel api/db.js)
 // ══════════════════════════════════════════════
+// Leitura: tenta até 3 vezes quando a rede falha (uma queda curta de conexão derrubava a tela inteira).
+// Escrita (insert/update/upsert/delete): NUNCA repete — poderia gravar duas vezes.
 async function dbCall(method, table, opts = {}) {
   if (!VERCEL_URL) throw new Error('VERCEL_URL não configurado');
-  const resp = await fetch(VERCEL_URL + '/api/db', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ method, table, ...opts })
-  });
-  const json = await resp.json();
-  if (!resp.ok) throw new Error(json?.error?.message || json?.error || JSON.stringify(json));
-  return json.data;
+  const tentativas = method === 'select' ? 3 : 1;
+  let ultimo;
+  for (let i = 0; i < tentativas; i++) {
+    if (i) await new Promise(r => setTimeout(r, i * 600));
+    let resp;
+    try {
+      resp = await fetch(VERCEL_URL + '/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method, table, ...opts })
+      });
+    } catch (e) { ultimo = new Error('Sem conexão com o servidor'); continue; }
+    let json;
+    try { json = await resp.json(); }
+    catch (e) {
+      ultimo = new Error('O servidor respondeu fora do padrão (HTTP ' + resp.status + ')');
+      if (resp.status >= 500) continue;
+      throw ultimo;
+    }
+    if (!resp.ok) throw new Error(json?.error?.message || json?.error || JSON.stringify(json));
+    return json.data;
+  }
+  throw ultimo;
 }
 // Mapa de role_id <-> nome (fixo, conforme cadastro atual no Supabase)
 const ROLE_ID = { admin: 4, gerente: 5, vendedor: 6, coordenador: 7 };
@@ -3409,9 +3426,26 @@ function fluxoNFHtml(p){
   if(xml) h+=pillSm('XML','info','Baixar o XML da nota fiscal',xml);
   return h;
 }
+function fluxoEhRede(m){ return /sem conex|failed to fetch|networkerror|load failed|fora do padrão/i.test(String(m||'')); }
 function fluxoDiagHtml(){
   const k=Object.keys(fluxoErros||{}); if(!k.length) return '';
-  return '<div style="background:#FEE;border:1px solid var(--red);border-radius:6px;padding:10px;margin-bottom:10px;font-size:12px;color:var(--red);"><strong>⚠ Há tabelas do fluxo que o sistema não consegue acessar:</strong><br>'+k.map(t=>'• <code>'+nfEsc(t)+'</code>: '+nfEsc(String(fluxoErros[t]).slice(0,160))).join('<br>')+'<br><span style="color:var(--txt-mid);">Isso acontece quando o SQL não rodou ou quando a tabela não está liberada no api/db.js. Mande um print desta mensagem.</span></div>';
+  const rede=k.every(t=>fluxoEhRede(fluxoErros[t]));
+  const tit=rede?'Sem conexão com o servidor ao carregar esta tela':'Há tabelas do fluxo que o sistema não consegue acessar:';
+  const dica=rede
+    ?'Não é erro de cadastro nem de permissão: o computador não conseguiu falar com o servidor. O sistema já tentou três vezes. Clique em Tentar de novo; se continuar, confira a internet e avise o horário.'
+    :'Isso acontece quando o SQL não rodou ou quando a tabela não está liberada no api/db.js. Mande um print desta mensagem.';
+  const lista=rede?'':'<br>'+k.map(t=>'• <code>'+nfEsc(t)+'</code>: '+nfEsc(String(fluxoErros[t]).slice(0,160))).join('<br>');
+  const btn=rede?' <button class="bsm" style="margin-left:6px;" onclick="fluxoTentarDeNovo(this)">Tentar de novo</button>':'';
+  return '<div style="background:#FEE;border:1px solid var(--red);border-radius:6px;padding:10px;margin-bottom:10px;font-size:12px;color:var(--red);"><strong>⚠ '+tit+'</strong>'+btn+lista+'<br><span style="color:var(--txt-mid);">'+dica+'</span></div>';
+}
+async function fluxoTentarDeNovo(btn){
+  if(btn){ btn.disabled=true; btn.textContent='Carregando…'; }
+  try{ await carregarFluxo(); }catch(e){}
+  try{
+    const el=document.querySelector('.page.active');
+    const nome=el?String(el.id).replace(/^page-/,''):'';
+    if(nome && typeof showPage==='function') showPage(nome); else location.reload();
+  }catch(e){ location.reload(); }
 }
 function nfSetTab(t){ nfFiltro=t; renderFinNF(); }
 function renderFinNF(){
