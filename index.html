@@ -546,6 +546,9 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
       <div class="ni" id="mod-area-fin-receber" onclick="modArea('fin','receber')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Receber
       </div>
+      <div class="ni" id="mod-area-fin-credito" onclick="modArea('fin','credito')" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Crédito
+      </div>
       <div class="ni" id="mod-area-fin-pagar" onclick="modArea('fin','pagar')" style="display:none;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Pagar
       </div>
@@ -1658,6 +1661,9 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
     <div class="page" id="page-fin-t-boleto"><div id="ft-fin-t-boleto"></div></div>
     <div class="page" id="page-fin-t-link"><div id="ft-fin-t-link"></div></div>
     <div class="page" id="page-fin-t-atraso"><div id="ft-fin-t-atraso"></div></div>
+    <div class="page" id="page-fin-t-credito"><div id="ft-fin-t-credito"></div></div>
+    <div class="page" id="page-fin-t-cred-regua"><div id="ft-fin-t-cred-regua"></div></div>
+    <div class="page" id="page-fin-t-cred-param"><div id="ft-fin-t-cred-param"></div></div>
     <div class="page" id="page-fin-t-nf-fila"><div id="ft-fin-t-nf-fila"></div></div>
     <div class="page" id="page-fin-t-nf-emitir"><div id="ft-fin-t-nf-emitir"></div></div>
     <div class="page" id="page-fin-t-fornec"><div id="ft-fin-t-fornec"></div></div>
@@ -6695,6 +6701,9 @@ const MENUS_ADM=[
   {key:'fin-t-boleto', label:'Financeiro — Boletos', defaultGerente:false},
   {key:'fin-t-link', label:'Financeiro — Links de pagamento (cartão)', defaultGerente:false},
   {key:'fin-t-atraso', label:'Financeiro — Em atraso', defaultGerente:false},
+  {key:'fin-t-credito', label:'Financeiro — Crédito: painel', defaultGerente:false},
+  {key:'fin-t-cred-regua', label:'Financeiro — Crédito: régua de cobrança', defaultGerente:false},
+  {key:'fin-t-cred-param', label:'Financeiro — Crédito: política e parâmetros', defaultGerente:false},
   {key:'fin-t-nf-fila', label:'Financeiro — Fila e validação', defaultGerente:false},
   {key:'fin-t-nf-emitir', label:'Financeiro — Emissão de NF', defaultGerente:false},
   {key:'fin-t-fornec', label:'Financeiro — Fornecedores e custos fixos', defaultGerente:false},
@@ -6743,7 +6752,7 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
-const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "credito", "t": "Crédito", "ic": "card", "tabs": [["fin-t-credito", "Painel de crédito"], ["fin-t-cred-regua", "Régua de cobrança"], ["fin-t-cred-param", "Política e parâmetros"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
 let MOD_ON=null, MOD_VOLTAR='dash';
 function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
 function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
@@ -11331,7 +11340,8 @@ function crParamCard(){
   return fxCard('Parâmetros da política de crédito','<div style="font-size:12px;margin-bottom:8px;line-height:1.6;">Bloqueio automático após <b>'+P.dias_bloqueio+'</b> dias corridos de atraso (contados a partir do dia útil seguinte ao vencimento). A Financeira libera até <b>'+fmtBRL(P.alcada_fin)+'</b>; acima disso, o administrador. A liberação vale por <b>'+P.validade_dias+'</b> dia(s) para um pedido.</div>'
    +(pode?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;"><label style="font-size:11px;">Dias p/ bloqueio<br><input class="lf" id="cr-dias" type="number" min="1" value="'+P.dias_bloqueio+'" style="width:90px;margin:0;"></label><label style="font-size:11px;">Alçada Financeiro (R$)<br><input class="lf" id="cr-alc" type="number" min="0" value="'+P.alcada_fin+'" style="width:120px;margin:0;"></label><label style="font-size:11px;">Validade da liberação (dias)<br><input class="lf" id="cr-val" type="number" min="1" value="'+P.validade_dias+'" style="width:90px;margin:0;"></label><button class="bsm bsm-w" onclick="crSalvarParam()">Salvar</button></div>':'<div style="font-size:11px;color:var(--txt-mid);">Somente o administrador altera estes valores.</div>'));
 }
-async function crPainel(el){
+async function crPainel(el,modo){
+  modo=modo||'painel';
   await crCarregar(true);
   const hoje=crHoje(), cli=S.clientes()||[], pedF={};
   try{ (await dbCall('select','pedidos',{select:'id,fat_forma,excluido'})||[]).forEach(p=>{ pedF[p.id]=p; }); }catch(e){}
@@ -11355,11 +11365,20 @@ async function crPainel(el){
     return '<tr>'+fxTd('<b>'+nfEsc(t.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(t.pedido||'')+' p'+nfEsc(String(t.parcela||''))+'</div>')+fxTd(cobFmtData(t.venc))+fxTd(fmtBRL(t.valor),'right')+fxTd('<span style="color:'+t.et.cor+';font-weight:bold;">'+nfEsc(t.et.txt)+'</span>')
       +fxTd((wa?'<a class="bsm bsm-w" href="'+wa+'" target="_blank" rel="noopener" style="text-decoration:none;">WhatsApp</a> ':'<span style="font-size:10px;color:#B03A2E;">sem telefone cadastrado</span> ')+'<button class="bsm bsm-w" onclick="crRegContato('+i+')">✔ Feito</button>')+'</tr>'; });
   const prot=fila.filter(t=>t.at>=30);
-  el.innerHTML=fxTit('Crédito e cobrança','Política de crédito: bloqueio automático por atraso e por limite, régua de cobrança do Financeiro e liberações com alçada.')
-   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Em aberto (boleto B2B)',fmtBRL(tAb))+fxKpi('Vencido',fmtBRL(tVenc),'#B03A2E')+fxKpi('Clientes bloqueados',nBloq,nBloq?'#B03A2E':'#1F5C2E')+fxKpi('Cobranças para hoje',hojeLista.length)+fxKpi('A vencer',fmtBRL(aVencer))+fxKpi('1 a 9 dias',fmtBRL(faixa(1,9)))+fxKpi('10 a 14 dias',fmtBRL(faixa(10,14)))+fxKpi('15 a 29 dias',fmtBRL(faixa(15,29)))+fxKpi('30+ dias (protesto)',fmtBRL(faixa(30,9999)),prot.length?'#7B1D1D':null)+'</div>'
-   +fxCard('Cobranças da régua para fazer hoje ('+hojeLista.length+')',fxTab([['Cliente'],['Vencimento'],['Valor','right'],['Etapa'],['Ação']],rowsF,820)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">O WhatsApp usa o contato financeiro do cadastro do cliente (ou o telefone geral). Depois de enviar, clique em Feito para registrar e a cobrança sai desta lista.</div>')
-   +fxCard('Posição de crédito por cliente',fxTab([['Cliente'],['Em aberto','right'],['Vencido','right'],['Maior atraso','right'],['Limite'],['Situação'],['']],rowsC,860))
-   +crParamCard();
+  const kpis='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Em aberto (boleto B2B)',fmtBRL(tAb))+fxKpi('Vencido',fmtBRL(tVenc),'#B03A2E')+fxKpi('Clientes bloqueados',nBloq,nBloq?'#B03A2E':'#1F5C2E')+fxKpi('Cobranças para hoje',hojeLista.length)+fxKpi('A vencer',fmtBRL(aVencer))+fxKpi('1 a 9 dias',fmtBRL(faixa(1,9)))+fxKpi('10 a 14 dias',fmtBRL(faixa(10,14)))+fxKpi('15 a 29 dias',fmtBRL(faixa(15,29)))+fxKpi('30+ dias (protesto)',fmtBRL(faixa(30,9999)),prot.length?'#7B1D1D':null)+'</div>';
+  const cardRegua=fxCard('Cobranças da régua para fazer hoje ('+hojeLista.length+')',fxTab([['Cliente'],['Vencimento'],['Valor','right'],['Etapa'],['Ação']],rowsF,820)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">O WhatsApp usa o contato financeiro do cadastro do cliente (ou o telefone geral). Depois de enviar, clique em Feito para registrar e a cobrança sai desta lista.</div>');
+  const cardPos=fxCard('Posição de crédito por cliente',fxTab([['Cliente'],['Em aberto','right'],['Vencido','right'],['Maior atraso','right'],['Limite'],['Situação'],['']],rowsC,860));
+  if(modo==='regua'){
+    const hist=(CR.cob||[]).slice(0,40).map(c=>'<tr>'+fxTd(cobFmtData(String(c.em).slice(0,10)))+fxTd('<b>'+nfEsc(c.cliente_nome||c.cliente_doc)+'</b>')+fxTd(nfEsc((c.pedido_id||'')+(c.parcela?' p'+c.parcela:'')))+fxTd(nfEsc(({pre:'Pré-cobrança',venc:'Vencimento',d1:'1º contato',d5:'Reforço 5 dias',bloqueio:'Bloqueio 10 dias',d15:'15 dias',protesto:'Aviso final/protesto'})[c.etapa]||c.etapa))+fxTd(nfEsc(c.canal||''))+fxTd(nfEsc(c.por||''))+'</tr>');
+    el.innerHTML=fxTit('Régua de cobrança','O que o Financeiro precisa cobrar hoje, na ordem de urgência. Pré-cobrança 3 dias antes, lembrete no vencimento, 1º contato, 5, 10 (bloqueio), 15 e 30 dias (protesto).')+kpis+cardRegua+fxCard('Histórico de cobranças (últimas 40)',fxTab([['Data'],['Cliente'],['Pedido'],['Etapa'],['Canal'],['Por']],hist,720));
+  } else if(modo==='param'){
+    const lib=(CR.lib||[]).slice(0,40).map(l=>{ const st=l.revogada?'Revogada':(l.usada_em?'Usada em '+cobFmtData(String(l.usada_em).slice(0,10)):(new Date(l.valido_ate)>new Date()?'Disponível até '+cobFmtData(String(l.valido_ate).slice(0,10)):'Expirada')); return '<tr>'+fxTd(cobFmtData(String(l.criado_em).slice(0,10)))+fxTd('<b>'+nfEsc(l.cliente_nome||l.cliente_doc)+'</b>')+fxTd(fmtBRL(l.valor),'right')+fxTd(nfEsc(l.motivo))+fxTd(nfEsc(l.por_nome||l.por))+fxTd(nfEsc(st))+'</tr>'; });
+    el.innerHTML=fxTit('Política e parâmetros','Regras da política de crédito e cobrança e histórico de liberações excepcionais.')+crParamCard()
+     +fxCard('Resumo da política','<ul style="font-size:12px;line-height:1.7;margin:0 0 0 18px;"><li>Vale para boleto B2B; bonificação e amostra ficam fora.</li><li>Atraso contado em dias corridos a partir do dia útil seguinte ao vencimento (sábado, domingo e feriado nacional não contam).</li><li>Aos '+CR.par.dias_bloqueio+' dias de atraso, bloqueio de novos pedidos, de qualquer valor. O vendedor salva o pedido, mas não fecha.</li><li>Não há renegociação e promessa de pagamento não vale: só pagamento efetivo desbloqueia.</li><li>Limite por valor opcional por cliente: desligado, só mostra o consumo; ligado, é respeitado.</li><li>Aos 30 dias, aviso final e protesto no dia útil seguinte.</li></ul>')
+     +fxCard('Liberações excepcionais (últimas 40)',fxTab([['Data'],['Cliente'],['Valor','right'],['Justificativa'],['Liberado por'],['Situação']],lib,820));
+  } else {
+    el.innerHTML=fxTit('Painel de crédito','Posição de crédito de cada cliente: quanto deve, quanto está vencido, limite, bloqueio e liberações.')+kpis+cardPos;
+  }
 }
 
 async function salvar(){
@@ -20803,8 +20822,11 @@ FINX['fin-t-caixa']=async el=>{
   fxHostar(a,'fin-dashboard','Caixa','Visão do mês: o que entrou, o que saiu e o que está previsto.'); fxHostar(b,'fin-receitas');
   try{ renderFinDashboard(); }catch(e){ console.warn(e); } try{ renderFinReceitas(); }catch(e){ console.warn(e); }
 };
+FINX['fin-t-credito']=async el=>{ try{ await crPainel(el,'painel'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
+FINX['fin-t-cred-regua']=async el=>{ try{ await crPainel(el,'regua'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
+FINX['fin-t-cred-param']=async el=>{ try{ await crPainel(el,'param'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
 FINX['fin-t-atraso']=async el=>{
-  const [c0,a,b]=fxPilha(el,3); try{ await crPainel(c0); }catch(e){ c0.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro no painel de crédito: '+nfEsc(e.message)+'</div>'; } await fxAtrasoResumo(a);
+  const [a,b]=fxPilha(el,2); await fxAtrasoResumo(a);
   window._cobSoBoletos=true; fxHostar(b,'fin-cobranca','Controle de boletos','Todas as parcelas a prazo: em aberto, vencendo, atrasadas e pagas. Para marcar uma parcela como paga, use Marcar paga na linha.'); try{ renderFinCob(); }catch(e){ console.warn(e); }
 };
 FINX['fin-t-bl']=async el=>{
