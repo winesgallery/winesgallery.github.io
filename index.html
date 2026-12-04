@@ -7366,32 +7366,41 @@ async function doLogin(){
   const p=document.getElementById('lp').value.trim();
   const btnLogin=document.querySelector('#login-screen button[onclick="doLogin()"]');
   if(btnLogin){btnLogin.disabled=true;btnLogin.textContent='Entrando...';}
-  let found=null, viaDb=false;
+  // Quem decide se a senha está certa é o servidor. Qualquer outra falha (rede, servidor fora,
+  // lista de usuários) tem mensagem própria: nunca mais aparece "senha incorreta" com a senha certa.
+  let found=null, viaDb=false, erroLogin='';
   try{
-    // 1) Login validado no servidor (/api/db com method:'login') (senha nunca é comparada no navegador)
-    const lr=await fetch(VERCEL_URL+'/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'login',usuario:u,senha:p})});
-    if(lr.status===401||lr.status===429){
-      found=null; // usuário/senha inválidos ou muitas tentativas
+    let lr=null;
+    try{
+      lr=await fetch(VERCEL_URL+'/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'login',usuario:u,senha:p})});
+    }catch(e){ lr=null; }
+    if(!lr){
+      erroLogin='Sem conexão com o servidor. A sua senha não foi recusada — confira a internet e tente de novo.';
+    }else if(lr.status===401){
+      erroLogin='Usuário ou senha incorretos.';
+    }else if(lr.status===429){
+      erroLogin='Muitas tentativas seguidas neste usuário. Espere 15 minutos e tente de novo (a senha pode estar certa).';
     }else if(lr.ok){
-      const lj=await lr.json();
-      WG_TOKEN=lj.token; found=lj.user; viaDb=true;
-      usersCache=await dbUsers();
+      let lj=null; try{ lj=await lr.json(); }catch(e){ lj=null; }
+      if(lj&&lj.token&&lj.user){
+        WG_TOKEN=lj.token; found=lj.user; viaDb=true;
+        // A lista de usuários é complemento: se falhar, entra assim mesmo.
+        try{ usersCache=await dbUsers(); }catch(e){ usersCache=usersCache||[]; console.warn('Lista de usuários indisponível no login:',e&&e.message); }
+      }else{
+        erroLogin='O servidor respondeu de um jeito inesperado. Tente de novo.';
+      }
     }else{
-      throw new Error('login no servidor indisponível ('+lr.status+')');
+      erroLogin='Servidor indisponível agora (HTTP '+lr.status+'). Tente de novo em alguns instantes.';
     }
   }catch(e){
-    // 2) Fallback ao fluxo antigo — só funciona enquanto AUTH_ENFORCE não estiver ligado no servidor
-    try{
-      const users=await dbUsers();
-      found=users.find(x=>x.user===u&&x.pass===p);
-      viaDb=true;
-      usersCache=users;
-    }catch(e2){
-      found=null; usersCache=[];
-    }
+    erroLogin='Não foi possível entrar: '+((e&&e.message)||'erro desconhecido');
   }
   if(btnLogin){btnLogin.disabled=false;btnLogin.textContent='Entrar';}
-  if(!found){document.getElementById('lerr').style.display='block';return;}
+  if(!found){
+    const le=document.getElementById('lerr');
+    if(le){ le.textContent=erroLogin||'Usuário ou senha incorretos.'; le.style.display='block'; }
+    return;
+  }
   // O login no servidor não devolve a categoria (Gerente Adm, Financeiro, Logística): completa a partir do cadastro
   if(!found.categoria){ const me=(usersCache||[]).find(x=>x.user===found.user); if(me){ found.categoria=me.categoria||null; if(!found.email) found.email=me.email||''; } }
   CU=found;
