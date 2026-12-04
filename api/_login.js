@@ -2,7 +2,7 @@
 // O navegador nunca mais recebe a tabela de usuários com senhas.
 // Chamado por api/db.js quando o body traz { method: 'login' }. Fica num arquivo com prefixo "_"
 // porque o plano Hobby da Vercel limita a 12 funções (api/*.js sem "_").
-import { signToken, checkPassword, hashPassword, enforcing } from './_auth.js';
+import { signToken, readSession, checkPassword, hashPassword, enforcing } from './_auth.js';
 
 const ROLE_NAME = { 4: 'admin', 5: 'gerente', 6: 'vendedor', 7: 'coordenador' };
 const MAX_FALHAS = 8;
@@ -81,5 +81,43 @@ export async function handleLogin(req, res) {
   } catch (err) {
     console.error('[login-erro]', err && err.message);
     return res.status(500).json({ error: 'Login indisponível: ' + err.message });
+  }
+}
+
+// Renovação silenciosa: { method:'renew' } com o token ainda válido no header Authorization.
+// Confere no banco se o usuário continua ativo e com que perfil, e devolve um token novo (+14 dias).
+// Assim ninguém precisa digitar a senha de novo, e quem for desativado perde o acesso na próxima renovação.
+export async function handleRenew(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
+  const s = readSession(req);
+  if (!s || !s.u) return res.status(401).json({ error: 'Sessão inválida ou vencida' });
+
+  const SUPABASE_URL = process.env.SUPABASE_URL;
+  const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
+  if (!SUPABASE_URL || !SUPABASE_KEY) return res.status(500).json({ error: 'Supabase não configurado' });
+
+  try {
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+    const r = await fetch(
+      `${SUPABASE_URL}/rest/v1/users?select=id,usuario,nome,role_id,ativo,reporta_para&usuario=eq.${encodeURIComponent(s.u)}&limit=1`,
+      { headers },
+    );
+    // Falha do banco não derruba a sessão: o navegador tenta de novo mais tarde.
+    if (!r.ok) return res.status(502).json({ error: 'Falha ao consultar usuários' });
+    const rows = await r.json();
+    const row = rows[0];
+    if (!row || row.ativo !== true) return res.status(401).json({ error: 'Usuário desativado' });
+
+    const user = {
+      id: row.id,
+      user: String(row.usuario || '').toLowerCase(),
+      name: row.nome || row.usuario,
+      role: ROLE_NAME[row.role_id] || 'vendedor',
+      reportaPara: String(row.reporta_para || '').toLowerCase() || null,
+    };
+    return res.status(200).json({ token: signToken(user), user });
+  } catch (err) {
+    console.error('[renew-erro]', err && err.message);
+    return res.status(502).json({ error: 'Renovação indisponível' });
   }
 }

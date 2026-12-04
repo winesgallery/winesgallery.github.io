@@ -8,7 +8,9 @@
 //   ALLOWED_ORIGINS  (opcional) origens extras permitidas no CORS, separadas por vírgula
 import crypto from 'node:crypto';
 
-const TTL_SECONDS = 12 * 60 * 60; // sessão de 12h
+// Sessão deslizante: cada renovação (o navegador renova sozinho enquanto o sistema está em uso) vale mais 14 dias.
+// Só pede senha de novo quem ficar 14 dias sem abrir o sistema ou quem for desativado.
+const TTL_SECONDS = 14 * 24 * 60 * 60;
 const DEFAULT_ORIGINS = [
   'https://winesgallery-github-io.vercel.app',
   'https://winesgallery.github.io',
