@@ -12915,7 +12915,7 @@ async function renderFinHoje(){
   const aguard=pend.filter(x=>!aprovados.has(x.id));
   const ehAdmin=CU?.role==='admin';
   const cards='<div class="dash-grid" style="margin-bottom:14px;">'+
-    finHojeCard(fmtBRL(soma(recAtr)),'RECEITAS EM ATRASO','var(--red)',recAtr.length+' título(s)',"finHojeIr('fin-lanc','conciliar')")+
+    finHojeCard(fmtBRL(soma(recAtr)),'RECEITAS EM ATRASO','var(--red)',recAtr.length+' título(s)',"showPage('fin-t-cred-regua')")+
     finHojeCard(fmtBRL(soma(desAtr)),'DESPESAS EM ATRASO','var(--red)',desAtr.length+' lançamento(s)',"finHojeIr('fin-lanc','despesas')")+
     finHojeCard(fmtBRL(soma(recSem)),'A RECEBER EM 7 DIAS','var(--green)',recSem.length+' título(s)',"finHojeIr('fin-lanc','receitas')")+
     finHojeCard(fmtBRL(soma(desSem)),'A PAGAR EM 7 DIAS','var(--red)',desSem.length+' lançamento(s)',"finHojeIr('fin-lanc','despesas')")+
@@ -13009,7 +13009,7 @@ function lcDesenhar(){
   const F=lcFiltrar(), L=F.L, P=L.filter(F.noPeriodo);
   const nClass=(lcCache||[]).filter(x=>x.a_classificar&&x.status!=='cancelado').length;
   const nConc=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.status==='previsto'&&lcStatusEf(x)==='atrasado').length;
-  const T=[['todos','Todos'],['receitas','Receitas'],['despesas','Despesas'],['fluxo','Fluxo de caixa'],['conciliar','Conciliar atrasados ('+nConc+')'],['classificar','A classificar ('+nClass+')']];
+  const T=[['todos','Todos'],['receitas','Receitas'],['despesas','Despesas'],['fluxo','Fluxo de caixa'],['classificar','A classificar ('+nClass+')']];
   tabs.innerHTML=T.map(t=>'<button class="ctog'+(lcTab===t[0]?' active-all':'')+'" onclick="lcTab_(\''+t[0]+'\')">'+t[1]+'</button>').join('');
   const soma=a=>a.reduce((s,x)=>s+lcValorEf(x),0);
   const rec=P.filter(x=>x.tipo==='receita'), des=P.filter(x=>x.tipo==='despesa');
@@ -13026,7 +13026,7 @@ function lcDesenhar(){
   const aviso=window._lcAviso?'<div style="font-size:11px;color:var(--txt-mid);margin-bottom:8px;">✔ '+nfEsc(window._lcAviso)+'</div>':'';
   const cab=com=>'<thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Data</th><th style="padding:6px;">Tipo</th><th style="padding:6px;">Cliente / descrição</th><th style="padding:6px;">Categoria</th><th style="padding:6px;text-align:center;">Canal</th><th style="padding:6px;">Origem</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;">Status</th>'+(com?'<th style="padding:6px;"></th>':'')+'</tr></thead>';
   const tabela=(arr,com)=>{ const a=arr.slice().sort((x,y)=>lcDataCaixa(x).localeCompare(lcDataCaixa(y))); return '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:820px;">'+cab(com)+'<tbody>'+a.slice(0,500).map(x=>lcLinhaTabela(x,com)).join('')+'</tbody></table></div>'+(a.length>500?'<div style="font-size:10px;color:var(--txt-mid);margin-top:4px;">Mostrando 500 de '+a.length+'. Use os filtros para refinar.</div>':''); };
-  if(lcTab==='conciliar'){ body.innerHTML=aviso+lcDuplHtml()+lcConciliarHtml(); return; }
+  if(lcTab==='conciliar') lcTab='todos';
   if(lcTab==='classificar'){
     const C=(lcCache||[]).filter(x=>x.a_classificar&&x.status!=='cancelado');
     if(!C.length){ body.innerHTML=aviso+'<div class="empty"><p>Nada a classificar. 🎉</p></div>'; return; }
@@ -13144,7 +13144,7 @@ function lcGruposHtml(C,semAviso){
     '<td style="padding:6px;"><select id="lc-g-can-'+i+'" style="font-size:11px;"><option value="">Sem canal</option><option value="b2b"'+(g.sug&&g.sug.canal==='b2b'?' selected':'')+'>B2B</option><option value="b2c"'+(g.sug&&g.sug.canal==='b2c'?' selected':'')+'>B2C</option></select></td>'+
     '<td style="padding:6px;"><button class="bsm bsm-w" onclick="lcGrpClassificar('+i+')">Aplicar</button></td></tr>').join('');
   return '<div id="lc-grp-wrap"><div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+C.length+' lançamento(s) em '+L.length+' grupo(s)</b> — receitas '+fmtBRL(totR)+' · despesas '+fmtBRL(totD)+'. Agrupei por favorecido: escolha a categoria e clique em <b>Aplicar</b> para classificar o grupo todo (a escolha vira regra para os próximos). '+nSug+' grupo(s) já têm sugestão.<br>'+
-    '<span style="color:#7A5200;">Atenção: pagamento de cliente que é parcela de pedido deve ser conciliado na aba <b>Conciliar atrasados</b>, não classificado como venda. Pagamentos a comissionados (ex.: Wellington) podem já constar nas comissões: não classifique como “Comissão paga” sem conferir.</span></div>'+
+    '<span style="color:#7A5200;">Atenção: pagamento de cliente que é parcela de pedido deve ser baixado na própria parcela do pedido (Lançamentos › Marcar paga), não classificado como venda. Pagamentos a comissionados (ex.: Wellington) podem já constar nas comissões: não classifique como “Comissão paga” sem conferir.</span></div>'+
     '<div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-grn" style="padding:7px 14px;" onclick="lcGrpTodasSugestoes()">✔ Aplicar todas as sugestões ('+nSug+' grupos)</button><button class="bsm bsm-w" onclick="lcGrpIA()" title="A IA só sugere: você confere e aplica">🤖 Sugerir com IA os '+(L.length-nSug)+' grupos sem sugestão</button></div><div id="lc-ia-msg" style="font-size:11px;color:var(--txt-mid);margin-bottom:6px;"></div>'+
     '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:820px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Favorecido / cliente</th><th style="padding:6px;">Tipo</th><th style="padding:6px;text-align:right;">Total</th><th style="padding:6px;">Categoria</th><th style="padding:6px;">Canal</th><th style="padding:6px;"></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
@@ -21213,7 +21213,7 @@ FINX['fin-t-concil']=async el=>{
   const rows=pares.map(o=>'<tr>'+fxTd(nfEsc(o.r.contraparte||''))+fxTd(cobFmtData(fxData(o.r)))+fxTd(fmtBRL(lcValorEf(o.r)),'right')+fxTd(nfEsc((o.p.x.pedido_id||'')+' · parcela '+(o.p.x.parcela||''))+'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(o.p.x.contraparte||'')+' · vence '+cobFmtData(o.p.v)+'</div>')+fxTd(fmtBRL(o.p.valor),'right')+'</tr>');
   el.innerHTML=fxTit('Conciliar','Cruza o extrato do C6 com as parcelas dos pedidos e as despesas lançadas.','<button class="bsm bsm-w" onclick="showPage(\'fin-lanc\')">Abrir Extrato e lançamentos</button>')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Linhas do extrato',ext.length)+fxKpi('Conciliadas',ext.filter(x=>x.conciliado).length,'#1F5C2E')+fxKpi('Créditos sem par',recs.length,recs.length?'#B9770E':'#1F5C2E')+fxKpi('Pares sugeridos',pares.length)+'</div>'
-   +fxCard('Pares sugeridos: crédito do extrato × parcela do pedido','<div style="font-size:12px;margin-bottom:8px;">Mesmo valor (até R$ 1) e o primeiro nome do favorecido igual ao do cliente. A baixa é feita na tela de Lançamentos, em Conciliar atrasados.</div>'+fxTab([['Favorecido no extrato'],['Data'],['Valor','right'],['Parcela do pedido'],['Valor da parcela','right']],rows,820))
+   +fxCard('Pares sugeridos: crédito do extrato × parcela do pedido','<div style="font-size:12px;margin-bottom:8px;">Mesmo valor (até R$ 1) e o primeiro nome do favorecido igual ao do cliente. As parcelas em atraso não são conciliadas: o Financeiro acompanha, cobra (Crédito › Régua de cobrança) e dá a baixa quando o cliente paga.</div>'+fxTab([['Favorecido no extrato'],['Data'],['Valor','right'],['Parcela do pedido'],['Valor da parcela','right']],rows,820))
    +'<div style="padding:10px 12px;background:#FFF1D0;border-radius:8px;font-size:12px;color:#7A5200;">Hoje o extrato entra por arquivo. Quando a API do C6 for conectada, a leitura passa a ser diária e a conciliação roda sozinha com estas mesmas regras.</div>';
 };
 FINX['fin-t-boleto']=async el=>{
