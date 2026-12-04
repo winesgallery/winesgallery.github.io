@@ -29,7 +29,8 @@ plano_b2c_social_params plano_b2c_eventos_planejados plano_b2c_params_mensal rh_
 rh_folha_lancamentos agenda pedido_fluxo pedido_fluxo_historico pedido_boletos c6_importacoes pedido_envios pedido_ocorrencias lancamentos lancamentos_regras fin_centros_custo fin_marcas fin_processos_importacao fin_orcamento fin_depara_contador fin_rotulos fin_pedido_rotulo fin_antecipadoras fin_antecipacoes fin_obrigacoes fin_socios
 rh_holerites estoque_locais estoque_local_itens pedido_retiradas filiais politica_canal precos_canal
 fichas_tecnicas cliente_carta bonificacao_entrada campanhas campanha_itens estoque_reservas
-documentos_comerciais documentos_comerciais_log`.split(/\s+/));
+documentos_comerciais documentos_comerciais_log
+credito_clientes credito_liberacoes credito_cobrancas feriados_nacionais`.split(/\s+/));
 
 // Primeira camada de perfis (refinar por tabela/perfil nas próximas etapas).
 const ADMIN_ONLY = new Set(['rh_colaboradores', 'rh_folha_lancamentos', 'rh_holerites']); // ler e escrever

@@ -3088,6 +3088,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
     <div style="font-size:11px;font-weight:bold;letter-spacing:.5px;color:var(--wine);margin:10px 0 4px;">FINANCEIRO</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div><label class="mlbl">Limite de crédito (R$)</label><input class="mfi" id="mc-limite" type="number" min="0" step="0.01" placeholder="0,00 = sem limite definido"></div>
+      <div style="grid-column:1/3;font-size:11px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mc-limite-ativo"> Aplicar o limite acima (bloqueia pedido que passar do limite). Desmarcado: o sistema só mostra quanto do crédito o cliente usa.</label><div id="mc-consumo" style="margin-top:3px;color:var(--txt-mid);"></div></div>
       <div><label class="mlbl">Contato financeiro — nome</label><input class="mfi" id="mc-fin-nome" placeholder="Quem cuida dos pagamentos"></div>
       <div><label class="mlbl">Contato financeiro — e-mail</label><input class="mfi" id="mc-fin-email" type="email" placeholder="financeiro@empresa.com"></div>
       <div><label class="mlbl">Contato financeiro — telefone/WhatsApp</label><input class="mfi" id="mc-fin-tel" placeholder="(00) 00000-0000"></div>
@@ -5202,6 +5203,7 @@ function clienteToDb(c){
     telefone: c.tel||null,
     email: c.email||null,
     limite_credito: (c.limite_credito===''||c.limite_credito==null)?null:Number(c.limite_credito),
+    limite_ativo: !!c.limite_ativo,
     fin_contato_nome: c.fin_nome||null,
     fin_contato_email: c.fin_email||null,
     fin_contato_telefone: c.fin_tel||null,
@@ -5227,6 +5229,7 @@ function dbToCliente(row){
     tel: row.telefone||'',
     email: row.email||'',
     limite_credito: row.limite_credito!=null?Number(row.limite_credito):'',
+    limite_ativo: row.limite_ativo===true,
     fin_nome: row.fin_contato_nome||'',
     fin_email: row.fin_contato_email||'',
     fin_tel: row.fin_contato_telefone||'',
@@ -11207,7 +11210,159 @@ function fatClienteSnap(cli,existing){
   try{ const e=existing&&existing.cliente; if(e&&e.filial_id&&(e.cnpj||'')===(cli.cnpj||'')&&(e.cpf||'')===(cli.cpf||'')) o.filial_id=e.filial_id; }catch(x){}
   return o;
 }
-function salvar(){
+/* ══════════ POLÍTICA DE CRÉDITO E COBRANÇA (v1) ══════════ */
+const CR={par:{dias_bloqueio:10,alcada_fin:5000,validade_dias:3},pos:{},lib:[],fer:new Set(),cob:[],ok:false,t:0};
+async function crCarregar(forca){
+  if(!forca&&CR.t&&Date.now()-CR.t<60000) return;
+  const q=async(t,o)=>{ try{ return (await dbCall('select',t,o))||[]; }catch(e){ return null; } };
+  const [par,pos,lib,fer,cob]=await Promise.all([q('config_sistema',{select:'*',filters:{chave:'credito_param'}}),q('credito_clientes',{select:'*'}),q('credito_liberacoes',{select:'*',order:'criado_em.desc'}),q('feriados_nacionais',{select:'data'}),q('credito_cobrancas',{select:'*',order:'em.desc'})]);
+  if(par&&par[0]&&par[0].valor){ try{ Object.assign(CR.par,JSON.parse(par[0].valor)); }catch(e){} }
+  CR.ok=pos!==null; CR.pos={}; (pos||[]).forEach(x=>{ CR.pos[x.doc]=x; });
+  CR.lib=lib||[]; CR.fer=new Set((fer||[]).map(x=>String(x.data).slice(0,10))); CR.cob=cob||[]; CR.t=Date.now();
+}
+function crDoc(c){ return String((c&&(c.cnpj||c.cpf))||'').replace(/\D/g,''); }
+function crIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function crUtil(iso){ const dw=new Date(iso+'T12:00:00').getDay(); return dw!==0&&dw!==6&&!CR.fer.has(iso); }
+function crUtilApos(iso){ const d=new Date(iso+'T12:00:00'); do{ d.setDate(d.getDate()+1); }while(!crUtil(crIso(d))); return crIso(d); }
+function crDiasEntre(a,b){ return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000); }
+function crHoje(){ return crIso(new Date(new Date().toLocaleString('en-US',{timeZone:'America/Sao_Paulo'}))); }
+// dias de atraso corridos, contando a partir do dia útil seguinte ao vencimento (1 = primeiro dia útil depois)
+function crAtraso(venc){ if(!venc) return 0; const ini=crUtilApos(String(venc).slice(0,10)), h=crHoje(); return h>=ini?crDiasEntre(ini,h)+1:0; }
+function crEtapa(venc){
+  const v=String(venc||'').slice(0,10); if(!v) return null; const h=crHoje(), at=crAtraso(v), dpv=crDiasEntre(h,v);
+  if(at>=30) return {k:'protesto',n:7,txt:'30+ dias: aviso final · protesto no dia útil seguinte',cor:'#7B1D1D'};
+  if(at>=15) return {k:'d15',n:6,txt:'15+ dias: intensificar a cobrança',cor:'#B03A2E'};
+  if(at>=CR.par.dias_bloqueio) return {k:'bloqueio',n:5,txt:CR.par.dias_bloqueio+'+ dias: crédito bloqueado',cor:'#B03A2E'};
+  if(at>=5) return {k:'d5',n:4,txt:'5+ dias: reforço e motivo do atraso',cor:'#C0541A'};
+  if(at>=1) return {k:'d1',n:3,txt:'1º contato de cobrança',cor:'#B9770E'};
+  if(dpv===0) return {k:'venc',n:2,txt:'Vence hoje: lembrete',cor:'#7A5200'};
+  if(dpv>0&&dpv<=3) return {k:'pre',n:1,txt:'Vence em '+dpv+' dia(s): pré-cobrança',cor:'#6B6B6B'};
+  return null;
+}
+function crSituacao(doc,valorPedido){
+  const x=CR.pos[doc]||{aberto:0,vencido:0,max_dias_atraso:0,n_vencidos:0};
+  const cli=(S.clientes()||[]).find(k=>crDoc(k)===doc)||{};
+  const lim=(cli.limite_credito!==''&&cli.limite_credito!=null)?Number(cli.limite_credito):(x.limite_credito!=null?Number(x.limite_credito):0);
+  const limAtivo=!!(cli.limite_ativo||x.limite_ativo);
+  const aberto=Number(x.aberto)||0, vencido=Number(x.vencido)||0, dias=Number(x.max_dias_atraso)||0, motivos=[];
+  if(dias>=CR.par.dias_bloqueio) motivos.push('Há parcela vencida há '+dias+' dias (total vencido '+fmtBRL(vencido)+'). Bloqueio a partir de '+CR.par.dias_bloqueio+' dias.');
+  if(limAtivo&&lim>0&&aberto+(valorPedido||0)>lim+0.005) motivos.push('Limite de crédito excedido: em aberto '+fmtBRL(aberto)+' + este pedido '+fmtBRL(valorPedido||0)+' passa de '+fmtBRL(lim)+'.');
+  return {doc,aberto,vencido,dias,lim,limAtivo,consumo:lim>0?aberto/lim:null,bloq:motivos.length>0,motivos,pct:lim>0?Math.round(aberto/lim*100):null};
+}
+function crLiberacaoValida(doc,valor){
+  const agora=Date.now();
+  return (CR.lib||[]).find(l=>l.cliente_doc===doc&&!l.revogada&&!l.usada_em&&new Date(l.valido_ate).getTime()>agora&&Number(l.valor)+0.005>=valor)||null;
+}
+function crPodeLiberar(valor){
+  if(!CU) return false;
+  if(CU.role==='admin') return true;
+  return CU.categoria==='fin_gerente'&&valor<=Number(CR.par.alcada_fin||0)+0.005;
+}
+async function crRegistrarLiberacao(doc,nome,valor,motivo,pedidoId,usar){
+  const ate=new Date(Date.now()+Number(CR.par.validade_dias||3)*86400000).toISOString();
+  const row={cliente_doc:doc,cliente_nome:nome||null,pedido_id:pedidoId||null,valor:valor,motivo:motivo,por:CU.user,por_nome:CU.name||CU.user,valido_ate:ate,usada_em:usar?new Date().toISOString():null};
+  await dbCall('insert','credito_liberacoes',{data:row});
+  try{ audit('editar','Crédito liberado para '+(nome||doc)+' até '+fmtBRL(valor)+' — '+motivo, pedidoId||''); }catch(e){}
+  await crCarregar(true);
+}
+async function crConsumirLiberacao(l,pedidoId){
+  try{ await dbCall('update','credito_liberacoes',{data:{usada_em:new Date().toISOString(),pedido_id:pedidoId},filters:{id:l.id}}); l.usada_em=new Date().toISOString(); }catch(e){}
+}
+// Retorna {ok:true} se o pedido pode ser fechado. Só vale para boleto B2B (CNPJ); bonificação e amostra ficam fora.
+async function crGate(p,op){
+  op=op||{};
+  try{
+    if(((p.faturamento||{}).forma)!=='boleto') return {ok:true};
+    const doc=crDoc(p.cliente); if(doc.length!==14) return {ok:true};
+    const itens=p.items||[]; if(!itens.length||itens.every(i=>i.bonif)||p.isAmostra) return {ok:true};
+    const tot=Number(p.total)||0; if(!(tot>0)) return {ok:true};
+    await crCarregar(true); if(!CR.ok) return {ok:true};
+    const s=crSituacao(doc,tot); if(!s.bloq) return {ok:true};
+    const lib=crLiberacaoValida(doc,tot);
+    if(lib){ if(!op.verificar) await crConsumirLiberacao(lib,p.id); return {ok:true,lib}; }
+    if(op.verificar) return {ok:false,s};
+    if(crPodeLiberar(tot)){
+      if(confirm('🔒 CRÉDITO BLOQUEADO — '+((p.cliente||{}).razao||'')+'\n\n'+s.motivos.join('\n')+'\n\nComo você tem alçada ('+(CU.role==='admin'?'sem limite':'até '+fmtBRL(CR.par.alcada_fin))+'), deseja LIBERAR este pedido de '+fmtBRL(tot)+' com justificativa?')){
+        const m=prompt('Justificativa da liberação (obrigatória, mínimo 5 letras):')||'';
+        if(m.trim().length>=5){ await crRegistrarLiberacao(doc,(p.cliente||{}).razao,tot,m.trim(),p.id,true); showToast('Crédito liberado e registrado',true); return {ok:true}; }
+        showToast('Liberação cancelada: justificativa obrigatória');
+      }
+    }
+    alert('🔒 CRÉDITO BLOQUEADO\n\n'+((p.cliente||{}).razao||'')+'\n\n'+s.motivos.join('\n')+'\n\nO pedido foi salvo como ESPELHO e não pode ser fechado.\nFale com o Financeiro (Geane) para regularizar ou liberar.');
+    return {ok:false,s};
+  }catch(e){ console.warn('crGate:',e.message); return {ok:true}; }
+}
+function crBadge(c){
+  if(!CR.t){ crCarregar().then(()=>{ try{ renderClientes(); }catch(e){} }); return ''; }
+  const d=crDoc(c); if(d.length!==14) return '';
+  const s=crSituacao(d,0);
+  if(s.bloq) return ' <span style="background:#B03A2E;color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:bold;" title="'+nfEsc(s.motivos.join(' '))+'">🔒 Crédito bloqueado</span>';
+  if(s.aberto>0) return ' <span style="color:var(--txt-mid);font-size:10px;">· em aberto '+fmtBRL(s.aberto)+(s.limAtivo&&s.lim>0?' de '+fmtBRL(s.lim):'')+'</span>';
+  return '';
+}
+const CR_ETAPA_MSG={
+  pre:(n,p,v,d)=>'Olá, '+n+'! Aqui é o financeiro da Wine\'s Gallery. Passando para lembrar que o boleto do pedido '+p+', no valor de '+v+', vence em '+d+'. Qualquer dúvida estamos à disposição.',
+  venc:(n,p,v,d)=>'Olá, '+n+'! Aqui é o financeiro da Wine\'s Gallery. O boleto do pedido '+p+', no valor de '+v+', vence hoje ('+d+'). Obrigado!',
+  d1:(n,p,v,d)=>'Olá, '+n+'! Aqui é o financeiro da Wine\'s Gallery. Não identificamos o pagamento do boleto do pedido '+p+' ('+v+'), vencido em '+d+'. Pode nos confirmar o pagamento?',
+  d5:(n,p,v,d)=>'Olá, '+n+'! Financeiro da Wine\'s Gallery. O boleto do pedido '+p+' ('+v+', vencido em '+d+') segue em aberto. Poderia nos informar o motivo do atraso e a data do pagamento?',
+  bloqueio:(n,p,v,d)=>'Olá, '+n+'! Financeiro da Wine\'s Gallery. O boleto do pedido '+p+' ('+v+', vencido em '+d+') segue em aberto e, por isso, o crédito para novos pedidos está bloqueado até a regularização do pagamento.',
+  d15:(n,p,v,d)=>'Olá, '+n+'! Financeiro da Wine\'s Gallery. O boleto do pedido '+p+' ('+v+', vencido em '+d+') continua em aberto. Precisamos do pagamento com urgência para regularizar.',
+  protesto:(n,p,v,d)=>'Olá, '+n+'! Financeiro da Wine\'s Gallery. ÚLTIMO AVISO: o boleto do pedido '+p+' ('+v+', vencido em '+d+') será enviado a protesto no próximo dia útil caso o pagamento não seja efetuado.'
+};
+function crWaLink(tel,msg){ let d=String(tel||'').replace(/\D/g,''); if(!d) return ''; if(d.length<=11) d='55'+d; return 'https://wa.me/'+d+'?text='+encodeURIComponent(msg); }
+async function crLiberarUI(doc,nome){
+  const v=parseFloat(String(prompt('Liberar crédito de '+nome+'.\nValor máximo do pedido a liberar (R$):','')||'').replace(/\./g,'').replace(',','.'));
+  if(isNaN(v)||v<=0){ return; }
+  if(!crPodeLiberar(v)){ alert('Este valor está acima da sua alçada ('+fmtBRL(CR.par.alcada_fin)+'). Peça a liberação ao administrador.'); return; }
+  const m=prompt('Justificativa (obrigatória, mínimo 5 letras):')||''; if(m.trim().length<5){ showToast('Justificativa obrigatória'); return; }
+  await crRegistrarLiberacao(doc,nome,v,m.trim(),null,false); showToast('Crédito liberado por '+CR.par.validade_dias+' dia(s) para um pedido de até '+fmtBRL(v),true); fxRefresh();
+}
+async function crRegContato(i){
+  const t=(window._crFila||[])[i]; if(!t) return;
+  try{ await dbCall('insert','credito_cobrancas',{data:{cliente_doc:t.doc,cliente_nome:t.nome,pedido_id:t.pedido,parcela:t.parcela,etapa:t.et.k,canal:'whatsapp',por:CU.user}}); await crCarregar(true); showToast('Contato registrado',true); fxRefresh(); }catch(e){ showToast('Erro ao registrar: '+e.message); }
+}
+async function crSalvarParam(){
+  const g=id=>parseFloat(document.getElementById(id).value);
+  const v={dias_bloqueio:Math.max(1,Math.round(g('cr-dias')||10)),alcada_fin:Math.max(0,g('cr-alc')||0),validade_dias:Math.max(1,Math.round(g('cr-val')||3))};
+  try{ await dbCall('upsert','config_sistema',{data:{chave:'credito_param',valor:JSON.stringify(v)},onConflict:'chave'}); Object.assign(CR.par,v); showToast('Parâmetros salvos',true); fxRefresh(); }catch(e){ showToast('Erro: '+e.message); }
+}
+function crParamCard(){
+  const pode=CU&&CU.role==='admin', P=CR.par;
+  return fxCard('Parâmetros da política de crédito','<div style="font-size:12px;margin-bottom:8px;line-height:1.6;">Bloqueio automático após <b>'+P.dias_bloqueio+'</b> dias corridos de atraso (contados a partir do dia útil seguinte ao vencimento). A Financeira libera até <b>'+fmtBRL(P.alcada_fin)+'</b>; acima disso, o administrador. A liberação vale por <b>'+P.validade_dias+'</b> dia(s) para um pedido.</div>'
+   +(pode?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;"><label style="font-size:11px;">Dias p/ bloqueio<br><input class="lf" id="cr-dias" type="number" min="1" value="'+P.dias_bloqueio+'" style="width:90px;margin:0;"></label><label style="font-size:11px;">Alçada Financeiro (R$)<br><input class="lf" id="cr-alc" type="number" min="0" value="'+P.alcada_fin+'" style="width:120px;margin:0;"></label><label style="font-size:11px;">Validade da liberação (dias)<br><input class="lf" id="cr-val" type="number" min="1" value="'+P.validade_dias+'" style="width:90px;margin:0;"></label><button class="bsm bsm-w" onclick="crSalvarParam()">Salvar</button></div>':'<div style="font-size:11px;color:var(--txt-mid);">Somente o administrador altera estes valores.</div>'));
+}
+async function crPainel(el){
+  await crCarregar(true);
+  const hoje=crHoje(), cli=S.clientes()||[], pedF={};
+  try{ (await dbCall('select','pedidos',{select:'id,fat_forma,excluido'})||[]).forEach(p=>{ pedF[p.id]=p; }); }catch(e){}
+  const parc=(fxParcelas()||[]).filter(p=>p.st!=='pago'&&p.valor>0&&String(p.x.canal||'').toLowerCase()==='b2b'&&(pedF[p.x.pedido_id]||{}).fat_forma==='boleto'&&!(pedF[p.x.pedido_id]||{}).excluido);
+  // data de vencimento: a do boleto do C6 quando houver
+  const bol={}; (lcCache||[]).forEach(x=>{ if(x.origem==='c6_boleto'&&!x.excluido&&x.numero_boleto) bol[x.numero_boleto]=lcData10(x.data_vencimento); });
+  const fila=[]; parc.forEach(p=>{ const v=(p.x.numero_boleto&&bol[p.x.numero_boleto])||p.v, et=crEtapa(v); const doc=String(p.x.documento||'').replace(/\D/g,''); const c=cli.find(k=>crDoc(k)===doc)||{};
+    fila.push({doc,nome:p.x.contraparte||c.razao||'—',pedido:p.x.pedido_id,parcela:p.x.parcela,valor:p.valor,venc:v,at:crAtraso(v),et,tel:c.fin_tel||c.tel||'',contato:c.fin_nome||''}); });
+  const feitos=new Set((CR.cob||[]).map(c=>(c.pedido_id||'')+'|'+(c.parcela||'')+'|'+c.etapa));
+  const hojeLista=fila.filter(t=>t.et&&!feitos.has(t.pedido+'|'+(t.parcela||'')+'|'+t.et.k)).sort((a,b)=>b.et.n-a.et.n||b.at-a.at); window._crFila=hojeLista;
+  const clientes=Object.values(CR.pos).map(x=>Object.assign({},crSituacao(x.doc,0),{nome:x.nome})).sort((a,b)=>(b.bloq?1:0)-(a.bloq?1:0)||b.aberto-a.aberto);
+  const nBloq=clientes.filter(c=>c.bloq).length, tVenc=clientes.reduce((s,c)=>s+c.vencido,0), tAb=clientes.reduce((s,c)=>s+c.aberto,0);
+  const faixa=(a,b)=>fila.filter(t=>t.at>=a&&t.at<=b).reduce((s,t)=>s+t.valor,0);
+  const aVencer=fila.filter(t=>t.at===0).reduce((s,t)=>s+t.valor,0);
+  const libAtiva=doc=>crLiberacaoValida(doc,0.01);
+  const rowsC=clientes.map(c=>{ const l=(CR.lib||[]).find(z=>z.cliente_doc===c.doc&&!z.revogada&&!z.usada_em&&new Date(z.valido_ate)>new Date());
+    const sit=c.bloq?(l?'<span style="color:#1F5C2E;font-weight:bold;">🔓 Liberado até '+cobFmtData(String(l.valido_ate).slice(0,10))+' (pedido até '+fmtBRL(l.valor)+')</span>':'<span style="color:#B03A2E;font-weight:bold;">🔒 Bloqueado</span>'):'<span style="color:#1F5C2E;">Liberado</span>';
+    const lim=c.limAtivo&&c.lim>0?fmtBRL(c.lim)+' <span style="font-size:10px;color:'+(c.pct>=100?'#B03A2E':'var(--txt-mid)')+'">('+c.pct+'% usado)</span>':'<span style="font-size:10px;color:var(--txt-mid);">sem limite · usa '+fmtBRL(c.aberto)+'</span>';
+    return '<tr>'+fxTd('<b>'+nfEsc(c.nome||'—')+'</b>')+fxTd(fmtBRL(c.aberto),'right')+fxTd(c.vencido>0?'<span style="color:#B03A2E;">'+fmtBRL(c.vencido)+'</span>':'—','right')+fxTd(c.dias>0?c.dias+' d':'—','right')+fxTd(lim)+fxTd(sit)+fxTd(c.bloq&&!l?'<button class="bsm bsm-w" data-d="'+c.doc+'" data-n="'+nfEsc(c.nome||'')+'" onclick="crLiberarUI(this.dataset.d,this.dataset.n)">Liberar</button>':'')+'</tr>'; });
+  const rowsF=hojeLista.map((t,i)=>{ const msg=CR_ETAPA_MSG[t.et.k](t.contato||t.nome,t.pedido,fmtBRL(t.valor),cobFmtData(t.venc)), wa=crWaLink(t.tel,msg);
+    return '<tr>'+fxTd('<b>'+nfEsc(t.nome)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(t.pedido||'')+' p'+nfEsc(String(t.parcela||''))+'</div>')+fxTd(cobFmtData(t.venc))+fxTd(fmtBRL(t.valor),'right')+fxTd('<span style="color:'+t.et.cor+';font-weight:bold;">'+nfEsc(t.et.txt)+'</span>')
+      +fxTd((wa?'<a class="bsm bsm-w" href="'+wa+'" target="_blank" rel="noopener" style="text-decoration:none;">WhatsApp</a> ':'<span style="font-size:10px;color:#B03A2E;">sem telefone cadastrado</span> ')+'<button class="bsm bsm-w" onclick="crRegContato('+i+')">✔ Feito</button>')+'</tr>'; });
+  const prot=fila.filter(t=>t.at>=30);
+  el.innerHTML=fxTit('Crédito e cobrança','Política de crédito: bloqueio automático por atraso e por limite, régua de cobrança do Financeiro e liberações com alçada.')
+   +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Em aberto (boleto B2B)',fmtBRL(tAb))+fxKpi('Vencido',fmtBRL(tVenc),'#B03A2E')+fxKpi('Clientes bloqueados',nBloq,nBloq?'#B03A2E':'#1F5C2E')+fxKpi('Cobranças para hoje',hojeLista.length)+fxKpi('A vencer',fmtBRL(aVencer))+fxKpi('1 a 9 dias',fmtBRL(faixa(1,9)))+fxKpi('10 a 14 dias',fmtBRL(faixa(10,14)))+fxKpi('15 a 29 dias',fmtBRL(faixa(15,29)))+fxKpi('30+ dias (protesto)',fmtBRL(faixa(30,9999)),prot.length?'#7B1D1D':null)+'</div>'
+   +fxCard('Cobranças da régua para fazer hoje ('+hojeLista.length+')',fxTab([['Cliente'],['Vencimento'],['Valor','right'],['Etapa'],['Ação']],rowsF,820)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">O WhatsApp usa o contato financeiro do cadastro do cliente (ou o telefone geral). Depois de enviar, clique em Feito para registrar e a cobrança sai desta lista.</div>')
+   +fxCard('Posição de crédito por cliente',fxTab([['Cliente'],['Em aberto','right'],['Vencido','right'],['Maior atraso','right'],['Limite'],['Situação'],['']],rowsC,860))
+   +crParamCard();
+}
+
+async function salvar(){
   const razao=document.getElementById('c-razao').value.trim();
   if(!razao){showToast('Informe a Razão Social');return;}
   const items=collectItems();
@@ -11258,6 +11413,11 @@ function salvar(){
     if(pedido.bonif.status!=='aprovada'&&pedido.status==='fechado'){ pedido.status='espelho'; setSts('espelho'); showToast('Pedido com bonificação '+(pedido.bonif.status==='recusada'?'recusada':'aguardando aprovação')+': salvo como espelho'); }
   } else if(existing&&existing._bonCol) pedido.bonif=null;
   bonifAtual=pedido.bonif;
+  // política de crédito: boleto B2B com crédito bloqueado fica como espelho (não fecha)
+  if(pedido.status==='fechado'&&!(existing&&existing.status==='fechado')){
+    const g=await crGate(pedido);
+    if(!g.ok){ pedido.status='espelho'; setSts('espelho'); }
+  }
   if(editId){const idx=lista.findIndex(p=>p.id===editId);if(idx>=0)lista[idx]=pedido;else lista.unshift(pedido);}
   else lista.unshift(pedido);
   const _antItens=((editId?(S.pedidos().find(p=>p.id===editId)||{}).items:[])||[]);
@@ -11589,7 +11749,7 @@ function openCliModal(id){
     document.getElementById('mc-end').value=c.end||'';document.getElementById('mc-cidade').value=c.cidade||'';
     document.getElementById('mc-cep').value=c.cep||'';document.getElementById('mc-tel').value=c.tel||'';
     document.getElementById('mc-email').value=c.email||'';
-    document.getElementById('mc-limite').value=c.limite_credito==null?'':c.limite_credito;document.getElementById('mc-fin-nome').value=c.fin_nome||'';document.getElementById('mc-fin-email').value=c.fin_email||'';document.getElementById('mc-fin-tel').value=c.fin_tel||'';
+    document.getElementById('mc-limite').value=c.limite_credito==null?'':c.limite_credito;document.getElementById('mc-limite-ativo').checked=!!c.limite_ativo;try{ const sx=crSituacao(crDoc(c),0); document.getElementById('mc-consumo').textContent='Em aberto hoje (boleto B2B): '+fmtBRL(sx.aberto)+(sx.vencido>0?' · vencido '+fmtBRL(sx.vencido):'')+(sx.bloq?' · 🔒 crédito bloqueado':''); }catch(e){}document.getElementById('mc-fin-nome').value=c.fin_nome||'';document.getElementById('mc-fin-email').value=c.fin_email||'';document.getElementById('mc-fin-tel').value=c.fin_tel||'';
     document.getElementById(c.ativo!==false?'mc-ativo-s':'mc-ativo-n').checked=true;
     document.getElementById('mc-tipo-badge').textContent=c.tipo||'—';
     // Campos de perfil
@@ -11601,7 +11761,7 @@ function openCliModal(id){
     if(selVR) selVR.value=c.vendedor_login||c.vendedor||CU.user;
   }else{
     ['mc-razao','mc-fantasia','mc-cnpj','mc-ie','mc-cpf','mc-end','mc-cidade','mc-cep','mc-tel','mc-email','mc-limite','mc-fin-nome','mc-fin-email','mc-fin-tel','mc-aniversario','mc-preferencias'].forEach(x=>document.getElementById(x).value='');
-    document.getElementById('mc-ativo-s').checked=true;
+    document.getElementById('mc-ativo-s').checked=true;document.getElementById('mc-limite-ativo').checked=false;document.getElementById('mc-consumo').textContent='';
     document.getElementById('mc-tipo-badge').textContent='—';
     document.getElementById('mc-canal-atend').value='';
     polModalCliente({});
@@ -11629,6 +11789,7 @@ function saveCliente(){
   let clientes=S.clientes();
   const cli={id:editCliId||('CLI-'+Date.now()),razao,fantasia:document.getElementById('mc-fantasia').value,cnpj,ie:document.getElementById('mc-ie').value,cpf,tipo,ativo,end:document.getElementById('mc-end').value,cidade:document.getElementById('mc-cidade').value,cep:document.getElementById('mc-cep').value,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,
     limite_credito:document.getElementById('mc-limite').value===''?'':Number(document.getElementById('mc-limite').value),
+    limite_ativo:document.getElementById('mc-limite-ativo').checked,
     fin_nome:document.getElementById('mc-fin-nome').value.trim(),fin_email:document.getElementById('mc-fin-email').value.trim(),fin_tel:document.getElementById('mc-fin-tel').value.trim(),
     canal_atendimento:document.getElementById('mc-canal-atend').value||null,
     canal_comercial:polOk?(cpf&&!cnpj?'b2c':(document.getElementById('mc-canal-com').value||'')):(editCliId?(S.clientes().find(x=>x.id===editCliId)||{}).canal_comercial||'':''),
@@ -11662,7 +11823,7 @@ function renderClientes(){
   });
   const cont=document.getElementById('clientes-container');
   if(!lista.length){cont.innerHTML='<div class="empty"><p>Nenhum cliente encontrado.</p></div>';return;}
-  cont.innerHTML=lista.map(c=>`<div class="clc"><div style="flex:1;min-width:0;"><span class="cl-name">${c.razao}</span><span class="cl-sub">${c.cnpj||c.cpf||''} · ${c.cidade||''} · ${c.email||''}${polOk&&(c.cnpj||c.cpf)?' · '+(polCanalCli(c)?'<b>'+polNomeCanal(polCanalCli(c))+'</b>':'<b style="color:var(--red);">⚠ sem canal</b>'):''}</span></div><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">${c.tipo==='B2B'?'<span class="bb2b">B2B</span>':c.tipo==='B2C'?'<span class="bb2c">B2C</span>':''}<span class="${c.ativo!==false?'ba-s':'ba-n'}">${c.ativo!==false?'● Ativo':'● Inativo'}</span><button class="bsm bsm-w" onclick="openCliModal('${c.id}')">✏️ Editar</button></div></div>`).join('');
+  cont.innerHTML=lista.map(c=>`<div class="clc"><div style="flex:1;min-width:0;"><span class="cl-name">${c.razao}${crBadge(c)}</span><span class="cl-sub">${c.cnpj||c.cpf||''} · ${c.cidade||''} · ${c.email||''}${polOk&&(c.cnpj||c.cpf)?' · '+(polCanalCli(c)?'<b>'+polNomeCanal(polCanalCli(c))+'</b>':'<b style="color:var(--red);">⚠ sem canal</b>'):''}</span></div><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">${c.tipo==='B2B'?'<span class="bb2b">B2B</span>':c.tipo==='B2C'?'<span class="bb2c">B2C</span>':''}<span class="${c.ativo!==false?'ba-s':'ba-n'}">${c.ativo!==false?'● Ativo':'● Inativo'}</span><button class="bsm bsm-w" onclick="openCliModal('${c.id}')">✏️ Editar</button></div></div>`).join('');
 }
 
 // ══════════════════════════════════════════════
@@ -12053,6 +12214,7 @@ async function enviarBling(){
   const action=document.getElementById('bling-action').value;
   const lista=S.pedidos();const p=lista.find(x=>x.id===editId);if(!p){showToast('Pedido não encontrado');return;}
   if((p.items||[]).some(i=>i.bonif)&&!(p.bonif&&p.bonif.status==='aprovada')){showToast('Bonificação ainda não aprovada: o pedido não pode ir ao Bling');return;}
+  if(action==='pedido_venda'&&p.status!=='fechado'){ const g=await crGate(p,{verificar:true}); if(!g.ok){ alert('🔒 Crédito bloqueado para este cliente. O pedido não pode ir ao Bling até o Financeiro regularizar ou liberar.'); return; } }
   const btn=document.getElementById('bling-ok-btn');btn.disabled=true;btn.textContent='Enviando...';
   const resultDiv=document.getElementById('bling-result');
   const endpoint=action==='pedido_venda'?'https://api.bling.com.br/Api/v3/pedidos/vendas':'https://api.bling.com.br/Api/v3/orcamentos';
@@ -20642,7 +20804,7 @@ FINX['fin-t-caixa']=async el=>{
   try{ renderFinDashboard(); }catch(e){ console.warn(e); } try{ renderFinReceitas(); }catch(e){ console.warn(e); }
 };
 FINX['fin-t-atraso']=async el=>{
-  const [a,b]=fxPilha(el,2); await fxAtrasoResumo(a);
+  const [c0,a,b]=fxPilha(el,3); try{ await crPainel(c0); }catch(e){ c0.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro no painel de crédito: '+nfEsc(e.message)+'</div>'; } await fxAtrasoResumo(a);
   window._cobSoBoletos=true; fxHostar(b,'fin-cobranca','Controle de boletos','Todas as parcelas a prazo: em aberto, vencendo, atrasadas e pagas. Para marcar uma parcela como paga, use Marcar paga na linha.'); try{ renderFinCob(); }catch(e){ console.warn(e); }
 };
 FINX['fin-t-bl']=async el=>{
