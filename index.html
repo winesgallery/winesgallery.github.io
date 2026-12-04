@@ -3085,6 +3085,13 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
         </select>
       </div>
     </div>
+    <div style="font-size:11px;font-weight:bold;letter-spacing:.5px;color:var(--wine);margin:10px 0 4px;">FINANCEIRO</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div><label class="mlbl">Limite de crédito (R$)</label><input class="mfi" id="mc-limite" type="number" min="0" step="0.01" placeholder="0,00 = sem limite definido"></div>
+      <div><label class="mlbl">Contato financeiro — nome</label><input class="mfi" id="mc-fin-nome" placeholder="Quem cuida dos pagamentos"></div>
+      <div><label class="mlbl">Contato financeiro — e-mail</label><input class="mfi" id="mc-fin-email" type="email" placeholder="financeiro@empresa.com"></div>
+      <div><label class="mlbl">Contato financeiro — telefone/WhatsApp</label><input class="mfi" id="mc-fin-tel" placeholder="(00) 00000-0000"></div>
+    </div>
     <label class="mlbl">Preferências / Observações</label>
     <textarea class="mfi" id="mc-preferencias" rows="2" placeholder="Ex: Prefere tintos argentinos, cliente para presentear, não bebe espumante..." style="resize:vertical;font-size:12px;"></textarea>
     <label class="mlbl">Status</label>
@@ -5194,6 +5201,10 @@ function clienteToDb(c){
     cep: c.cep||null,
     telefone: c.tel||null,
     email: c.email||null,
+    limite_credito: (c.limite_credito===''||c.limite_credito==null)?null:Number(c.limite_credito),
+    fin_contato_nome: c.fin_nome||null,
+    fin_contato_email: c.fin_email||null,
+    fin_contato_telefone: c.fin_tel||null,
     vendedor_login: c.vendedor||CU?.user||null,
     ...(polOk?{canal_comercial:c.canal_comercial||null,filial_id:c.filial_id||null}:{}),
     ...(carOk?{local_estoque_id:c.local_estoque_id||null}:{}),
@@ -5215,6 +5226,10 @@ function dbToCliente(row){
     cep: row.cep||'',
     tel: row.telefone||'',
     email: row.email||'',
+    limite_credito: row.limite_credito!=null?Number(row.limite_credito):'',
+    fin_nome: row.fin_contato_nome||'',
+    fin_email: row.fin_contato_email||'',
+    fin_tel: row.fin_contato_telefone||'',
     vendedor: row.vendedor_login||'',
     canal_comercial: row.canal_comercial||'',
     filial_id: row.filial_id||'',
@@ -11574,6 +11589,7 @@ function openCliModal(id){
     document.getElementById('mc-end').value=c.end||'';document.getElementById('mc-cidade').value=c.cidade||'';
     document.getElementById('mc-cep').value=c.cep||'';document.getElementById('mc-tel').value=c.tel||'';
     document.getElementById('mc-email').value=c.email||'';
+    document.getElementById('mc-limite').value=c.limite_credito==null?'':c.limite_credito;document.getElementById('mc-fin-nome').value=c.fin_nome||'';document.getElementById('mc-fin-email').value=c.fin_email||'';document.getElementById('mc-fin-tel').value=c.fin_tel||'';
     document.getElementById(c.ativo!==false?'mc-ativo-s':'mc-ativo-n').checked=true;
     document.getElementById('mc-tipo-badge').textContent=c.tipo||'—';
     // Campos de perfil
@@ -11584,7 +11600,7 @@ function openCliModal(id){
     document.getElementById('mc-preferencias').value=c.preferencias||'';
     if(selVR) selVR.value=c.vendedor_login||c.vendedor||CU.user;
   }else{
-    ['mc-razao','mc-fantasia','mc-cnpj','mc-ie','mc-cpf','mc-end','mc-cidade','mc-cep','mc-tel','mc-email','mc-aniversario','mc-preferencias'].forEach(x=>document.getElementById(x).value='');
+    ['mc-razao','mc-fantasia','mc-cnpj','mc-ie','mc-cpf','mc-end','mc-cidade','mc-cep','mc-tel','mc-email','mc-limite','mc-fin-nome','mc-fin-email','mc-fin-tel','mc-aniversario','mc-preferencias'].forEach(x=>document.getElementById(x).value='');
     document.getElementById('mc-ativo-s').checked=true;
     document.getElementById('mc-tipo-badge').textContent='—';
     document.getElementById('mc-canal-atend').value='';
@@ -11612,6 +11628,8 @@ function saveCliente(){
   const ativo=document.getElementById('mc-ativo-s').checked;
   let clientes=S.clientes();
   const cli={id:editCliId||('CLI-'+Date.now()),razao,fantasia:document.getElementById('mc-fantasia').value,cnpj,ie:document.getElementById('mc-ie').value,cpf,tipo,ativo,end:document.getElementById('mc-end').value,cidade:document.getElementById('mc-cidade').value,cep:document.getElementById('mc-cep').value,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,
+    limite_credito:document.getElementById('mc-limite').value===''?'':Number(document.getElementById('mc-limite').value),
+    fin_nome:document.getElementById('mc-fin-nome').value.trim(),fin_email:document.getElementById('mc-fin-email').value.trim(),fin_tel:document.getElementById('mc-fin-tel').value.trim(),
     canal_atendimento:document.getElementById('mc-canal-atend').value||null,
     canal_comercial:polOk?(cpf&&!cnpj?'b2c':(document.getElementById('mc-canal-com').value||'')):(editCliId?(S.clientes().find(x=>x.id===editCliId)||{}).canal_comercial||'':''),
     filial_id:polOk?(document.getElementById('mc-filial').value||''):'',
