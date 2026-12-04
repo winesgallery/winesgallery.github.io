@@ -20266,7 +20266,7 @@ function crmAplicarMenus(){
 <script>
 /* ===== Financeiro 3.0: telas reais (etapas 1, 2, 3 e 6) ===== */
 const FINX={};
-const FX={centros:[],orc:{},proc:[],lotes:[],depara:{},cfg:{},mes:'',atual:null,el:null,f:{pp:{st:'',canal:'',q:''},at:{q:''}},nfSel:null,fila:[]};
+const FX={centros:[],orc:{},proc:[],lotes:[],depara:{},cfg:{},mes:'',atual:null,el:null,f:{pp:{st:'',canal:'',q:'',ord:'venc_asc',de:'',ate:''},at:{q:''}},nfSel:null,fila:[]};
 function fxPode(){ return CU&&(CU.role==='admin'||CU.categoria==='fin_gerente'); }
 function fxMesHoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 function fxHoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -20398,12 +20398,14 @@ FINX['fin-t-pag-pedido']=async el=>{
   const f=FX.f.pp, P=fxParcelas(); let L=P;
   if(f.st) L=L.filter(p=>p.st===f.st); if(f.canal) L=L.filter(p=>(p.x.canal||'')===f.canal);
   const q=(f.q||'').toLowerCase(); if(q) L=L.filter(p=>String(p.x.contraparte||'').toLowerCase().includes(q)||String(p.x.pedido_id||'').toLowerCase().includes(q));
-  L=L.slice().sort((a,b)=>(a.v||'').localeCompare(b.v||''));
+  if(f.de) L=L.filter(p=>p.v&&p.v>=f.de); if(f.ate) L=L.filter(p=>p.v&&p.v<=f.ate);
+  const ORD={venc_asc:(a,b)=>(a.v||'').localeCompare(b.v||''),venc_desc:(a,b)=>(b.v||'').localeCompare(a.v||''),valor_desc:(a,b)=>b.valor-a.valor,valor_asc:(a,b)=>a.valor-b.valor,cli:(a,b)=>String(a.x.contraparte||'').localeCompare(String(b.x.contraparte||''))||(a.v||'').localeCompare(b.v||''),pag_desc:(a,b)=>String(lcData10(b.x.data_pagamento)||'').localeCompare(String(lcData10(a.x.data_pagamento)||''))};
+  L=L.slice().sort(ORD[f.ord||'venc_asc']||ORD.venc_asc);
   const soma=a=>a.reduce((s,p)=>s+p.valor,0);
   const rows=L.map(p=>'<tr>'+fxTd('<b>'+nfEsc(p.x.pedido_id||'—')+'</b>')+fxTd(nfEsc(p.x.contraparte||'—'))+fxTd(nfEsc(String(p.x.parcela||'')),'center')+fxTd(nfEsc((p.x.canal||'').toUpperCase()))+fxTd(p.v?cobFmtData(p.v):'—')+fxTd(fmtBRL(p.valor),'right')+fxTd(fxStLabel(p))+'</tr>');
   const sel=(id,opts,val)=>'<select class="lf" style="width:auto;margin:0;" onchange="FX.f.pp.'+id+'=this.value;fxRefresh()">'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   el.innerHTML=fxTit('Parcelas a receber','Cada parcela de cada pedido: quem já pagou, quem vai vencer e quem está atrasado.',
-     sel('st',[['','Todos os status'],['pago','Pago'],['a_vencer','A vencer'],['atrasado','Atrasado']],f.st)+sel('canal',[['','B2B e B2C'],['b2b','B2B'],['b2c','B2C']],f.canal)+'<input class="lf" style="width:180px;margin:0;" placeholder="Cliente ou pedido" value="'+nfEsc(f.q)+'" onchange="FX.f.pp.q=this.value;fxRefresh()">')
+     sel('st',[['','Todos os status'],['pago','Pago'],['a_vencer','A vencer'],['atrasado','Atrasado']],f.st)+sel('canal',[['','B2B e B2C'],['b2b','B2B'],['b2c','B2C']],f.canal)+sel('ord',[['venc_asc','Ordenar: vencimento (mais antigo)'],['venc_desc','Ordenar: vencimento (mais novo)'],['valor_desc','Ordenar: maior valor'],['valor_asc','Ordenar: menor valor'],['cli','Ordenar: cliente (A-Z)'],['pag_desc','Ordenar: pago mais recente']],f.ord)+'<span style="font-size:11px;">Vence de</span><input type="date" class="lf" style="width:auto;margin:0;" value="'+(f.de||'')+'" onchange="FX.f.pp.de=this.value;fxRefresh()"><span style="font-size:11px;">até</span><input type="date" class="lf" style="width:auto;margin:0;" value="'+(f.ate||'')+'" onchange="FX.f.pp.ate=this.value;fxRefresh()">'+'<input class="lf" style="width:180px;margin:0;" placeholder="Cliente ou pedido" value="'+nfEsc(f.q)+'" onchange="FX.f.pp.q=this.value;fxRefresh()">')
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Recebido',fmtBRL(soma(P.filter(p=>p.st==='pago'))),'#1F5C2E')+fxKpi('A vencer',fmtBRL(soma(P.filter(p=>p.st==='a_vencer'))))+fxKpi('Atrasado',fmtBRL(soma(P.filter(p=>p.st==='atrasado'))),'#B03A2E')+fxKpi('Parcelas',P.length)+'</div>'
    +fxTab([['Pedido'],['Cliente'],['Parcela','center'],['Canal'],['Vencimento'],['Valor','right'],['Situação']],rows,760)
    +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Situação vem dos lançamentos dos pedidos; a baixa é feita pela conciliação do extrato (Banco) ou manualmente em Lançamentos.</div>';
