@@ -809,7 +809,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
         </div>
       </div>
       <!-- CLIENTE -->
-      <div class="sh">DADOS DO CLIENTE <span id="ct-badge"></span></div>
+      <div class="sh">DADOS DO CLIENTE <span id="ct-badge"></span> <span id="cr-badge" style="margin-left:6px;"></span></div>
       <div class="sb2">
         <div class="fr"><div class="fl">Razão Social</div>
           <div class="fw">
@@ -1663,6 +1663,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
     <div class="page" id="page-fin-t-atraso"><div id="ft-fin-t-atraso"></div></div>
     <div class="page" id="page-fin-t-credito"><div id="ft-fin-t-credito"></div></div>
     <div class="page" id="page-fin-t-cred-regua"><div id="ft-fin-t-cred-regua"></div></div>
+    <div class="page" id="page-fin-t-cred-cad"><div id="ft-fin-t-cred-cad"></div></div>
     <div class="page" id="page-fin-t-cred-param"><div id="ft-fin-t-cred-param"></div></div>
     <div class="page" id="page-fin-t-nf-fila"><div id="ft-fin-t-nf-fila"></div></div>
     <div class="page" id="page-fin-t-nf-emitir"><div id="ft-fin-t-nf-emitir"></div></div>
@@ -3090,14 +3091,6 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
           <option value="">— Selecione —</option>
         </select>
       </div>
-    </div>
-    <div style="font-size:11px;font-weight:bold;letter-spacing:.5px;color:var(--wine);margin:10px 0 4px;">FINANCEIRO</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <div><label class="mlbl">Limite de crédito (R$)</label><input class="mfi" id="mc-limite" type="number" min="0" step="0.01" placeholder="0,00 = sem limite definido"></div>
-      <div style="grid-column:1/3;font-size:11px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="mc-limite-ativo"> Aplicar o limite acima (bloqueia pedido que passar do limite). Desmarcado: o sistema só mostra quanto do crédito o cliente usa.</label><div id="mc-consumo" style="margin-top:3px;color:var(--txt-mid);"></div></div>
-      <div><label class="mlbl">Contato financeiro — nome</label><input class="mfi" id="mc-fin-nome" placeholder="Quem cuida dos pagamentos"></div>
-      <div><label class="mlbl">Contato financeiro — e-mail</label><input class="mfi" id="mc-fin-email" type="email" placeholder="financeiro@empresa.com"></div>
-      <div><label class="mlbl">Contato financeiro — telefone/WhatsApp</label><input class="mfi" id="mc-fin-tel" placeholder="(00) 00000-0000"></div>
     </div>
     <label class="mlbl">Preferências / Observações</label>
     <textarea class="mfi" id="mc-preferencias" rows="2" placeholder="Ex: Prefere tintos argentinos, cliente para presentear, não bebe espumante..." style="resize:vertical;font-size:12px;"></textarea>
@@ -5208,11 +5201,6 @@ function clienteToDb(c){
     cep: c.cep||null,
     telefone: c.tel||null,
     email: c.email||null,
-    limite_credito: (c.limite_credito===''||c.limite_credito==null)?null:Number(c.limite_credito),
-    limite_ativo: !!c.limite_ativo,
-    fin_contato_nome: c.fin_nome||null,
-    fin_contato_email: c.fin_email||null,
-    fin_contato_telefone: c.fin_tel||null,
     vendedor_login: c.vendedor||CU?.user||null,
     ...(polOk?{canal_comercial:c.canal_comercial||null,filial_id:c.filial_id||null}:{}),
     ...(carOk?{local_estoque_id:c.local_estoque_id||null}:{}),
@@ -5234,11 +5222,6 @@ function dbToCliente(row){
     cep: row.cep||'',
     tel: row.telefone||'',
     email: row.email||'',
-    limite_credito: row.limite_credito!=null?Number(row.limite_credito):'',
-    limite_ativo: row.limite_ativo===true,
-    fin_nome: row.fin_contato_nome||'',
-    fin_email: row.fin_contato_email||'',
-    fin_tel: row.fin_contato_telefone||'',
     vendedor: row.vendedor_login||'',
     canal_comercial: row.canal_comercial||'',
     filial_id: row.filial_id||'',
@@ -6703,6 +6686,7 @@ const MENUS_ADM=[
   {key:'fin-t-atraso', label:'Financeiro — Em atraso', defaultGerente:false},
   {key:'fin-t-credito', label:'Financeiro — Crédito: painel', defaultGerente:false},
   {key:'fin-t-cred-regua', label:'Financeiro — Crédito: régua de cobrança', defaultGerente:false},
+  {key:'fin-t-cred-cad', label:'Financeiro — Crédito: cadastro de crédito', defaultGerente:false},
   {key:'fin-t-cred-param', label:'Financeiro — Crédito: política e parâmetros', defaultGerente:false},
   {key:'fin-t-nf-fila', label:'Financeiro — Fila e validação', defaultGerente:false},
   {key:'fin-t-nf-emitir', label:'Financeiro — Emissão de NF', defaultGerente:false},
@@ -6752,7 +6736,7 @@ function menuPermitido(k){
   return permissoesCache[CU?.user]?.[k]===true;
 }
 // ── Módulos do sistema (Financeiro, Logística, Administração, Planejamento, RH): menu próprio + abas ──
-const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "credito", "t": "Crédito", "ic": "card", "tabs": [["fin-t-credito", "Painel de crédito"], ["fin-t-cred-regua", "Régua de cobrança"], ["fin-t-cred-param", "Política e parâmetros"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
+const MODS=[{"k": "fin", "t": "Financeiro", "ic": "💰", "s": "Receber, pagar, banco, fiscal e contabilidade", "areas": [{"k": "painel", "t": "Painel", "ic": "clock", "tabs": [["fin-hoje", "Hoje"], ["fin-t-caixa", "Caixa"]]}, {"k": "faturamento", "t": "Faturamento", "ic": "doc", "tabs": [["fin-t-nf-fila", "A faturar"], ["fin-t-nf-hist", "Notas emitidas"]]}, {"k": "receber", "t": "Receber", "ic": "card", "tabs": [["fin-t-rc-pag", "Aguardando comprovante de pagamento"], ["fin-t-rc-bol", "Aguardando emissão de boleto"], ["fin-t-rc-lib", "Liberados para a Logística"], ["fin-t-pag-pedido", "Parcelas a receber"], ["fin-t-atraso", "Atrasos e cobrança"], ["fin-t-bl", "Boletos e links"]]}, {"k": "credito", "t": "Crédito", "ic": "card", "tabs": [["fin-t-credito", "Painel de crédito"], ["fin-t-cred-regua", "Régua de cobrança"], ["fin-t-cred-cad", "Cadastro de crédito"], ["fin-t-cred-param", "Política e parâmetros"]]}, {"k": "pagar", "t": "Pagar", "ic": "out", "tabs": [["fin-t-d-contas", "Contas a pagar"], ["fin-pagamentos", "Aprovar e pagar"], ["fin-t-d-comissoes", "Comissões a pagar"], ["fin-t-imp", "Impostos e obrigações"], ["fin-t-fornec", "Fornecedores e recorrentes"]]}, {"k": "banco", "t": "Banco", "ic": "bank", "tabs": [["fin-lanc", "Extrato"], ["fin-t-concil", "Conciliar"], ["fin-t-ctb-regras", "Classificar"], ["fin-t-ant", "Antecipações"], ["fin-t-soc", "Aportes e retiradas"]]}, {"k": "custos", "t": "Custos e margem", "ic": "chart", "tabs": [["fin-t-cm-imp", "Importações"], ["fin-t-ctb-rotulos", "Rótulos"], ["fin-t-cm-margem", "Margem"]]}, {"k": "contab", "t": "Contabilidade", "ic": "book", "tabs": [["fin-t-ctb-relat", "Resultado"], ["fin-t-ctb-cc", "Centros de custo e orçamento"], ["fin-t-ctb-fechamento", "Fechamento e contador"], ["fin-t-ctb-plano", "Plano de contas"]]}, {"k": "config", "t": "Configurações", "ic": "cog", "tabs": [["fin-t-cfg-alcadas", "Alçadas e aprovação"], ["fin-t-cfg-integr", "Contas bancárias e integrações"], ["fin-t-cfg-naturezas", "Naturezas e CFOP"]]}]}];
 let MOD_ON=null, MOD_VOLTAR='dash';
 function modDe(page){ return MODS.find(m=>m.areas.some(a=>a.tabs.some(t=>t[0]===page))); }
 function modAreaDe(m,page){ return m.areas.find(a=>a.tabs.some(t=>t[0]===page)); }
@@ -11220,11 +11204,12 @@ function fatClienteSnap(cli,existing){
   return o;
 }
 /* ══════════ POLÍTICA DE CRÉDITO E COBRANÇA (v1) ══════════ */
-const CR={par:{dias_bloqueio:10,alcada_fin:5000,validade_dias:3},pos:{},lib:[],fer:new Set(),cob:[],ok:false,t:0};
+const CR={cad:{},cadList:[],par:{dias_bloqueio:10,alcada_fin:5000,validade_dias:3},pos:{},lib:[],fer:new Set(),cob:[],ok:false,t:0};
 async function crCarregar(forca){
   if(!forca&&CR.t&&Date.now()-CR.t<60000) return;
   const q=async(t,o)=>{ try{ return (await dbCall('select',t,o))||[]; }catch(e){ return null; } };
-  const [par,pos,lib,fer,cob]=await Promise.all([q('config_sistema',{select:'*',filters:{chave:'credito_param'}}),q('credito_clientes',{select:'*'}),q('credito_liberacoes',{select:'*',order:'criado_em.desc'}),q('feriados_nacionais',{select:'data'}),q('credito_cobrancas',{select:'*',order:'em.desc'})]);
+  const [par,pos,lib,fer,cob,cad]=await Promise.all([q('config_sistema',{select:'*',filters:{chave:'credito_param'}}),q('credito_clientes',{select:'*'}),q('credito_liberacoes',{select:'*',order:'criado_em.desc'}),q('feriados_nacionais',{select:'data'}),q('credito_cobrancas',{select:'*',order:'em.desc'}),q('credito_cadastro',{select:'*',order:'cliente_nome.asc'})]);
+  CR.cadList=cad||[]; CR.cad={}; (cad||[]).forEach(x=>{ CR.cad[x.cliente_doc]=x; });
   if(par&&par[0]&&par[0].valor){ try{ Object.assign(CR.par,JSON.parse(par[0].valor)); }catch(e){} }
   CR.ok=pos!==null; CR.pos={}; (pos||[]).forEach(x=>{ CR.pos[x.doc]=x; });
   CR.lib=lib||[]; CR.fer=new Set((fer||[]).map(x=>String(x.data).slice(0,10))); CR.cob=cob||[]; CR.t=Date.now();
@@ -11250,9 +11235,9 @@ function crEtapa(venc){
 }
 function crSituacao(doc,valorPedido){
   const x=CR.pos[doc]||{aberto:0,vencido:0,max_dias_atraso:0,n_vencidos:0};
-  const cli=(S.clientes()||[]).find(k=>crDoc(k)===doc)||{};
-  const lim=(cli.limite_credito!==''&&cli.limite_credito!=null)?Number(cli.limite_credito):(x.limite_credito!=null?Number(x.limite_credito):0);
-  const limAtivo=!!(cli.limite_ativo||x.limite_ativo);
+  const cad=CR.cad[doc]||{};
+  const lim=cad.limite_credito!=null?Number(cad.limite_credito):(x.limite_credito!=null?Number(x.limite_credito):0);
+  const limAtivo=!!(cad.limite_ativo||x.limite_ativo);
   const aberto=Number(x.aberto)||0, vencido=Number(x.vencido)||0, dias=Number(x.max_dias_atraso)||0, motivos=[];
   if(dias>=CR.par.dias_bloqueio) motivos.push('Há parcela vencida há '+dias+' dias (total vencido '+fmtBRL(vencido)+'). Bloqueio a partir de '+CR.par.dias_bloqueio+' dias.');
   if(limAtivo&&lim>0&&aberto+(valorPedido||0)>lim+0.005) motivos.push('Limite de crédito excedido: em aberto '+fmtBRL(aberto)+' + este pedido '+fmtBRL(valorPedido||0)+' passa de '+fmtBRL(lim)+'.');
@@ -11297,18 +11282,35 @@ async function crGate(p,op){
         showToast('Liberação cancelada: justificativa obrigatória');
       }
     }
-    alert('🔒 CRÉDITO BLOQUEADO\n\n'+((p.cliente||{}).razao||'')+'\n\n'+s.motivos.join('\n')+'\n\nO pedido foi salvo como ESPELHO e não pode ser fechado.\nFale com o Financeiro (Geane) para regularizar ou liberar.');
+    alert('🔒 CRÉDITO BLOQUEADO\n\n'+((p.cliente||{}).razao||'')+'\n\n'+(crVeDetalhe()?s.motivos.join('\n')+'\n\n':'')+'O pedido foi salvo como ESPELHO e não pode ser fechado.\nFale com o Financeiro para regularizar ou liberar.');
     return {ok:false,s};
   }catch(e){ console.warn('crGate:',e.message); return {ok:true}; }
 }
+function crVeDetalhe(){ return !!CU&&(CU.role==='admin'||CU.categoria==='fin_gerente'||(typeof ehFin==='function'&&ehFin())); }
+function crStatusHtml(doc,total){
+  if(String(doc||'').length!==14||!CR.t||!CR.ok) return '';
+  const s=crSituacao(doc,total||0);
+  if(!s.bloq) return '<span style="background:#E3F2E8;color:#1F5C2E;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:bold;">✅ Crédito liberado</span>';
+  if(crLiberacaoValida(doc,total||0.01)) return '<span style="background:#E3F2E8;color:#1F5C2E;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:bold;">🔓 Crédito liberado (exceção do Financeiro)</span>';
+  return '<span style="background:#B03A2E;color:#fff;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:bold;">🔒 Crédito bloqueado — fale com o Financeiro</span>';
+}
 function crBadge(c){
   if(!CR.t){ crCarregar().then(()=>{ try{ renderClientes(); }catch(e){} }); return ''; }
-  const d=crDoc(c); if(d.length!==14) return '';
-  const s=crSituacao(d,0);
-  if(s.bloq) return ' <span style="background:#B03A2E;color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:bold;" title="'+nfEsc(s.motivos.join(' '))+'">🔒 Crédito bloqueado</span>';
-  if(s.aberto>0) return ' <span style="color:var(--txt-mid);font-size:10px;">· em aberto '+fmtBRL(s.aberto)+(s.limAtivo&&s.lim>0?' de '+fmtBRL(s.lim):'')+'</span>';
-  return '';
+  const h=crStatusHtml(crDoc(c),0); return h?' '+h:'';
 }
+// status de crédito no pedido (só mostra liberado ou bloqueado)
+let _crUlt='';
+setInterval(function(){
+  try{
+    const el=document.getElementById('cr-badge'); if(!el||!el.offsetParent) return;
+    const doc=crDoc({cnpj:(document.getElementById('c-cnpj')||{}).value,cpf:(document.getElementById('c-cpf')||{}).value});
+    const forma=(document.getElementById('f-forma')||{}).value, tot=parseBRL((document.getElementById('t-geral')||{}).textContent||'0');
+    const k=doc+'|'+forma+'|'+tot+'|'+CR.t; if(k===_crUlt) return; _crUlt=k;
+    if(doc.length!==14){ el.innerHTML=''; return; }
+    if(!CR.t||Date.now()-CR.t>60000){ crCarregar().then(()=>{ _crUlt=''; }); }
+    el.innerHTML=crStatusHtml(doc,forma==='boleto'?tot:0);
+  }catch(e){}
+},1500);
 const CR_ETAPA_MSG={
   pre:(n,p,v,d)=>'Olá, '+n+'! Aqui é o financeiro da Wine\'s Gallery. Passando para lembrar que o boleto do pedido '+p+', no valor de '+v+', vence em '+d+'. Qualquer dúvida estamos à disposição.',
   venc:(n,p,v,d)=>'Olá, '+n+'! Aqui é o financeiro da Wine\'s Gallery. O boleto do pedido '+p+', no valor de '+v+', vence hoje ('+d+'). Obrigado!',
@@ -11349,7 +11351,7 @@ async function crPainel(el,modo){
   // data de vencimento: a do boleto do C6 quando houver
   const bol={}; (lcCache||[]).forEach(x=>{ if(x.origem==='c6_boleto'&&!x.excluido&&x.numero_boleto) bol[x.numero_boleto]=lcData10(x.data_vencimento); });
   const fila=[]; parc.forEach(p=>{ const v=(p.x.numero_boleto&&bol[p.x.numero_boleto])||p.v, et=crEtapa(v); const doc=String(p.x.documento||'').replace(/\D/g,''); const c=cli.find(k=>crDoc(k)===doc)||{};
-    fila.push({doc,nome:p.x.contraparte||c.razao||'—',pedido:p.x.pedido_id,parcela:p.x.parcela,valor:p.valor,venc:v,at:crAtraso(v),et,tel:c.fin_tel||c.tel||'',contato:c.fin_nome||''}); });
+    fila.push({doc,nome:p.x.contraparte||c.razao||'—',pedido:p.x.pedido_id,parcela:p.x.parcela,valor:p.valor,venc:v,at:crAtraso(v),et,tel:(CR.cad[doc]||{}).fin_telefone||c.tel||'',contato:(CR.cad[doc]||{}).fin_nome||''}); });
   const feitos=new Set((CR.cob||[]).map(c=>(c.pedido_id||'')+'|'+(c.parcela||'')+'|'+c.etapa));
   const hojeLista=fila.filter(t=>t.et&&!feitos.has(t.pedido+'|'+(t.parcela||'')+'|'+t.et.k)).sort((a,b)=>b.et.n-a.et.n||b.at-a.at); window._crFila=hojeLista;
   const clientes=Object.values(CR.pos).map(x=>Object.assign({},crSituacao(x.doc,0),{nome:x.nome})).sort((a,b)=>(b.bloq?1:0)-(a.bloq?1:0)||b.aberto-a.aberto);
@@ -11768,8 +11770,7 @@ function openCliModal(id){
     document.getElementById('mc-end').value=c.end||'';document.getElementById('mc-cidade').value=c.cidade||'';
     document.getElementById('mc-cep').value=c.cep||'';document.getElementById('mc-tel').value=c.tel||'';
     document.getElementById('mc-email').value=c.email||'';
-    document.getElementById('mc-limite').value=c.limite_credito==null?'':c.limite_credito;document.getElementById('mc-limite-ativo').checked=!!c.limite_ativo;try{ const sx=crSituacao(crDoc(c),0); document.getElementById('mc-consumo').textContent='Em aberto hoje (boleto B2B): '+fmtBRL(sx.aberto)+(sx.vencido>0?' · vencido '+fmtBRL(sx.vencido):'')+(sx.bloq?' · 🔒 crédito bloqueado':''); }catch(e){}document.getElementById('mc-fin-nome').value=c.fin_nome||'';document.getElementById('mc-fin-email').value=c.fin_email||'';document.getElementById('mc-fin-tel').value=c.fin_tel||'';
-    document.getElementById(c.ativo!==false?'mc-ativo-s':'mc-ativo-n').checked=true;
+        document.getElementById(c.ativo!==false?'mc-ativo-s':'mc-ativo-n').checked=true;
     document.getElementById('mc-tipo-badge').textContent=c.tipo||'—';
     // Campos de perfil
     document.getElementById('mc-canal-atend').value=c.canal_atendimento||'';
@@ -11779,8 +11780,8 @@ function openCliModal(id){
     document.getElementById('mc-preferencias').value=c.preferencias||'';
     if(selVR) selVR.value=c.vendedor_login||c.vendedor||CU.user;
   }else{
-    ['mc-razao','mc-fantasia','mc-cnpj','mc-ie','mc-cpf','mc-end','mc-cidade','mc-cep','mc-tel','mc-email','mc-limite','mc-fin-nome','mc-fin-email','mc-fin-tel','mc-aniversario','mc-preferencias'].forEach(x=>document.getElementById(x).value='');
-    document.getElementById('mc-ativo-s').checked=true;document.getElementById('mc-limite-ativo').checked=false;document.getElementById('mc-consumo').textContent='';
+    ['mc-razao','mc-fantasia','mc-cnpj','mc-ie','mc-cpf','mc-end','mc-cidade','mc-cep','mc-tel','mc-email','mc-aniversario','mc-preferencias'].forEach(x=>document.getElementById(x).value='');
+    document.getElementById('mc-ativo-s').checked=true;
     document.getElementById('mc-tipo-badge').textContent='—';
     document.getElementById('mc-canal-atend').value='';
     polModalCliente({});
@@ -11807,9 +11808,6 @@ function saveCliente(){
   const ativo=document.getElementById('mc-ativo-s').checked;
   let clientes=S.clientes();
   const cli={id:editCliId||('CLI-'+Date.now()),razao,fantasia:document.getElementById('mc-fantasia').value,cnpj,ie:document.getElementById('mc-ie').value,cpf,tipo,ativo,end:document.getElementById('mc-end').value,cidade:document.getElementById('mc-cidade').value,cep:document.getElementById('mc-cep').value,tel:document.getElementById('mc-tel').value,email:document.getElementById('mc-email').value,
-    limite_credito:document.getElementById('mc-limite').value===''?'':Number(document.getElementById('mc-limite').value),
-    limite_ativo:document.getElementById('mc-limite-ativo').checked,
-    fin_nome:document.getElementById('mc-fin-nome').value.trim(),fin_email:document.getElementById('mc-fin-email').value.trim(),fin_tel:document.getElementById('mc-fin-tel').value.trim(),
     canal_atendimento:document.getElementById('mc-canal-atend').value||null,
     canal_comercial:polOk?(cpf&&!cnpj?'b2c':(document.getElementById('mc-canal-com').value||'')):(editCliId?(S.clientes().find(x=>x.id===editCliId)||{}).canal_comercial||'':''),
     filial_id:polOk?(document.getElementById('mc-filial').value||''):'',
@@ -20824,6 +20822,35 @@ FINX['fin-t-caixa']=async el=>{
 };
 FINX['fin-t-credito']=async el=>{ try{ await crPainel(el,'painel'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
 FINX['fin-t-cred-regua']=async el=>{ try{ await crPainel(el,'regua'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
+function crSalvarCad(i){
+  const x=(window._crCad||[])[i]; if(!x) return;
+  if(!(CU&&(CU.role==='admin'||crVeDetalhe()))){ showToast('Somente o Financeiro altera o cadastro de crédito'); return; }
+  const g=id=>document.getElementById(id+i), lim=g('crc-l').value.trim();
+  const row={cliente_doc:x.cliente_doc,cliente_nome:x.cliente_nome,limite_credito:lim===''?null:Number(lim),limite_ativo:g('crc-a').checked,fin_nome:g('crc-n').value.trim()||null,fin_email:g('crc-e').value.trim()||null,fin_telefone:g('crc-t').value.trim()||null,atualizado_em:new Date().toISOString(),atualizado_por:CU.user};
+  if(row.limite_ativo&&!(row.limite_credito>0)){ showToast('Para aplicar o limite, informe um valor maior que zero'); return; }
+  dbCall('upsert','credito_cadastro',{data:row,onConflict:'cliente_doc'}).then(()=>{ Object.assign(x,row); CR.cad[x.cliente_doc]=x; showToast('Cadastro de crédito salvo',true); }).catch(e=>showToast('Erro ao salvar: '+e.message));
+}
+FINX['fin-t-cred-cad']=async el=>{
+  try{
+    await crCarregar(true);
+    const q=(FX.f.cc&&FX.f.cc.q||'').toLowerCase(); FX.f.cc=FX.f.cc||{q:''};
+    const L=(CR.cadList||[]).filter(x=>!q||String(x.cliente_nome||'').toLowerCase().includes(q)||String(x.cliente_doc).includes(q)); window._crCad=L;
+    const ed=CU&&(CU.role==='admin'||crVeDetalhe());
+    const rows=L.map((x,i)=>{ const s=crSituacao(x.cliente_doc,0), dis=ed?'':' disabled';
+      return '<tr>'+fxTd('<b>'+nfEsc(x.cliente_nome||'—')+'</b><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(x.cliente_doc)+'</div>')
+       +fxTd('<input class="lf" id="crc-l'+i+'" type="number" min="0" step="0.01" value="'+(x.limite_credito==null?'':x.limite_credito)+'" style="width:100px;margin:0;"'+dis+'>')
+       +fxTd('<input type="checkbox" id="crc-a'+i+'"'+(x.limite_ativo?' checked':'')+dis+'>','center')
+       +fxTd(s.aberto>0?fmtBRL(s.aberto)+(s.limAtivo&&s.lim>0?'<div style="font-size:10px;color:'+(s.pct>=100?'#B03A2E':'var(--txt-mid)')+'">'+s.pct+'% do limite</div>':''):'—','right')
+       +fxTd(s.bloq?'<span style="color:#B03A2E;font-weight:bold;">🔒 Bloqueado</span>':'<span style="color:#1F5C2E;">Liberado</span>')
+       +fxTd('<input class="lf" id="crc-n'+i+'" value="'+nfEsc(x.fin_nome||'')+'" placeholder="Nome" style="width:120px;margin:0;"'+dis+'>')
+       +fxTd('<input class="lf" id="crc-e'+i+'" value="'+nfEsc(x.fin_email||'')+'" placeholder="E-mail" style="width:170px;margin:0;"'+dis+'>')
+       +fxTd('<input class="lf" id="crc-t'+i+'" value="'+nfEsc(x.fin_telefone||'')+'" placeholder="WhatsApp" style="width:120px;margin:0;"'+dis+'>')
+       +fxTd(ed?'<button class="bsm bsm-w" onclick="crSalvarCad('+i+')">Salvar</button>':'')+'</tr>'; });
+    el.innerHTML=fxTit('Cadastro de crédito','Cada cliente B2B nasce com o cadastro padrão (sem limite por valor, bloqueio por atraso ativo; contato financeiro = e-mail e telefone do cadastro comercial). O Financeiro ajusta aqui. O comercial não vê nem altera estes campos.','<input class="lf" style="width:200px;margin:0;" placeholder="Buscar cliente ou CNPJ" value="'+nfEsc(FX.f.cc.q)+'" onchange="FX.f.cc.q=this.value;fxRefresh()">')
+     +fxTab([['Cliente'],['Limite (R$)'],['Aplicar limite','center'],['Em aberto','right'],['Situação'],['Contato financeiro'],['E-mail'],['WhatsApp'],['']],rows,1080)
+     +'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">Limite desligado: não bloqueia, só mostra quanto o cliente usa. Ligado: o valor é respeitado (dívida em aberto + pedido novo acima do limite bloqueia o fechamento).</div>';
+  }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; }
+};
 FINX['fin-t-cred-param']=async el=>{ try{ await crPainel(el,'param'); }catch(e){ el.innerHTML='<div style="color:#B03A2E;font-size:12px;">Erro: '+nfEsc(e.message)+'</div>'; } };
 FINX['fin-t-atraso']=async el=>{
   const [a,b]=fxPilha(el,2); await fxAtrasoResumo(a);

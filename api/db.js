@@ -30,7 +30,7 @@ rh_folha_lancamentos agenda pedido_fluxo pedido_fluxo_historico pedido_boletos c
 rh_holerites estoque_locais estoque_local_itens pedido_retiradas filiais politica_canal precos_canal
 fichas_tecnicas cliente_carta bonificacao_entrada campanhas campanha_itens estoque_reservas
 documentos_comerciais documentos_comerciais_log
-credito_clientes credito_liberacoes credito_cobrancas feriados_nacionais`.split(/\s+/));
+credito_cadastro credito_clientes credito_liberacoes credito_cobrancas feriados_nacionais`.split(/\s+/));
 
 // Primeira camada de perfis (refinar por tabela/perfil nas próximas etapas).
 const ADMIN_ONLY = new Set(['rh_colaboradores', 'rh_folha_lancamentos', 'rh_holerites']); // ler e escrever
