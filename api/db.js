@@ -13,7 +13,7 @@
 //  - exige sessão, lista de tabelas, perfis e filtros obrigatórios em update/delete
 //    quando AUTH_ENFORCE=1; sem ela roda em modo relatório (só registra "[auth-report-only]").
 import { applyCors, requireAuth, enforcing, hashPassword, isHashed } from './_auth.js';
-import { handleLogin } from './_login.js';
+import { handleLogin, handleRenew } from './_login.js';
 
 // Tabelas que o app realmente usa. Fora daqui (ex.: bling_tokens, backups) = negado.
 const ALLOWED = new Set(`users clientes pedidos auditoria regras_comissao regras_comissao_cascata comissoes
@@ -63,6 +63,8 @@ export default async function handler(req, res) {
 
   // Login: POST /api/db { method:'login', usuario, senha } (não cria função nova — limite de 12 no plano Hobby)
   if (req.body && req.body.method === 'login') return handleLogin(req, res);
+  // Renovação silenciosa da sessão (token novo a cada uso; confere se o usuário segue ativo)
+  if (req.body && req.body.method === 'renew') return handleRenew(req, res);
 
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;

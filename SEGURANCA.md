@@ -1,11 +1,11 @@
 # Segurança — autenticação no servidor
 
 ## O que mudou
-- `api/_login.js` (chamado por `POST /api/db` com `method:'login'`): usuário e senha são validados **no servidor**; devolve um token assinado (12 h).
+- `api/_login.js` (chamado por `POST /api/db` com `method:'login'`): usuário e senha são validados **no servidor**; devolve um token assinado. A sessão é deslizante: o navegador renova sozinho (`method:'renew'`, a cada 30 min e ao voltar para a aba) e cada renovação vale mais 14 dias; a renovação confere no banco se o usuário continua ativo e com qual perfil. Quem fica 14 dias sem abrir o sistema, ou é desativado, volta a digitar a senha.
 - `api/_auth.js`: token, hash de senha (scrypt), CORS e a guarda `requireAuth`.
 - `api/db.js`: valida entrada, lista de tabelas permitidas (`bling_tokens` nunca), perfis, `update`/`delete` exigem filtro, `senha_hash` nunca volta ao navegador.
 - Demais funções (`send-email`, `upload-*`, `extract-receipt`, `bling*`, `sync-bling`) exigem sessão. `bling-auth` e `bling-connect` ficam abertos (retorno do OAuth do Bling).
-- `index.html`: login via `/api/db` (`method:'login'`); o token é anexado automaticamente em toda chamada `/api/`. Senhas fixas (`defaultUsers`) removidas.
+- `index.html`: login via `/api/db` (`method:'login'`); o token fica guardado no navegador (`localStorage`, chave `wg_sess_v1`), é anexado automaticamente em toda chamada `/api/` e é apagado ao clicar em Sair. Em computador compartilhado, use Sair. Senhas fixas (`defaultUsers`) removidas.
 
 ## Variáveis na Vercel
 | Variável | Para quê |

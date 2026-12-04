@@ -3254,7 +3254,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 // CONFIG — preencha após criar os serviços
 // ══════════════════════════════════════════════
 const VERCEL_URL = 'https://winesgallery-github-io.vercel.app';
-// Sessão: token assinado emitido pelo servidor (/api/db, method:'login'). Fica só em memória (some ao recarregar a página).
+// Sessão: token assinado emitido pelo servidor (/api/db, method:'login'), renovado sozinho (method:'renew') e guardado no navegador (wg_sess_v1) para não pedir senha de novo.
 let WG_TOKEN = null;
 (function(){
   const _fetch = window.fetch.bind(window);
@@ -3265,15 +3265,49 @@ let WG_TOKEN = null;
       }
     }catch(e){}
     const p=_fetch(url, opts);
-    // Sessão de 12h vencida: avisa em vez de falhar em silêncio (pedido ficaria só neste computador)
+    // Token recusado (ex.: acesso desativado): tenta renovar uma vez; se o servidor recusar, volta ao login com aviso
     try{
-      if(typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 && WG_TOKEN){
-        p.then(function(r){ if(r && r.status===401 && !window._wgAvisou401){ window._wgAvisou401=true; setTimeout(function(){ window._wgAvisou401=false; },15000); try{ showToast('⚠️ Sua sessão expirou. Clique em Sair e entre de novo para salvar no servidor. O que você fez fica guardado neste computador.'); }catch(e){} } }).catch(function(){});
+      if(typeof url==='string' && url.indexOf(VERCEL_URL+'/api/')===0 && WG_TOKEN && !window._wgRenovando){
+        p.then(function(r){ if(r && r.status===401){ try{ wgSessaoRejeitada(); }catch(e){} } }).catch(function(){});
       }
     }catch(e){}
     return p;
   };
 })();
+// ── Sessão longa: guarda no navegador, renova sozinha, só pede senha se o acesso for recusado ──
+const WG_SESS_KEY='wg_sess_v1';
+function wgSessSalvar(token,user){ try{ localStorage.setItem(WG_SESS_KEY,JSON.stringify({token:token,user:user,ts:Date.now()})); }catch(e){} }
+function wgSessLer(){ try{ const v=JSON.parse(localStorage.getItem(WG_SESS_KEY)||'null'); return (v&&v.token&&v.user)?v:null; }catch(e){ return null; } }
+function wgSessLimpar(){ try{ localStorage.removeItem(WG_SESS_KEY); }catch(e){} }
+// Retorna {ok:true,user} | {ok:false,invalida:true} (servidor recusou: pedir senha) | {ok:false,rede:true} (falha momentânea: manter a sessão)
+async function wgRenovarSessao(){
+  if(!WG_TOKEN) return {ok:false,invalida:true};
+  window._wgRenovando=true;
+  try{
+    let r; try{ r=await fetch(VERCEL_URL+'/api/db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'renew'})}); }catch(e){ return {ok:false,rede:true}; }
+    if(r.status===401) return {ok:false,invalida:true};
+    if(!r.ok) return {ok:false,rede:true};
+    let j=null; try{ j=await r.json(); }catch(e){ j=null; }
+    if(!j||!j.token||!j.user) return {ok:false,rede:true};
+    WG_TOKEN=j.token; wgSessSalvar(j.token,j.user);
+    return {ok:true,user:j.user};
+  } finally { window._wgRenovando=false; }
+}
+function wgForcarSaida(msg){ doLogout(); const le=document.getElementById('lerr'); if(le){ le.textContent=msg; le.style.display='block'; } }
+async function wgSessaoRejeitada(){
+  if(window._wgTentando||!CU) return; window._wgTentando=true;
+  try{
+    const r=await wgRenovarSessao();
+    if(r.ok){ try{ showToast('Sessão renovada. Se a última ação não salvou, repita.'); }catch(e){} }
+    else if(r.invalida){ wgForcarSaida('Seu acesso expirou ou foi desativado. Entre novamente.'); }
+  } finally { setTimeout(function(){ window._wgTentando=false; },15000); }
+}
+function wgIniciarRenovacao(){
+  if(window._wgRenovTimer) clearInterval(window._wgRenovTimer);
+  const tick=async function(){ if(!CU) return; const r=await wgRenovarSessao(); if(r.invalida) wgForcarSaida('Seu acesso expirou ou foi desativado. Entre novamente.'); };
+  window._wgRenovTimer=setInterval(tick,30*60*1000);
+  if(!window._wgVis){ window._wgVis=true; document.addEventListener('visibilitychange',function(){ if(document.hidden||!CU) return; const s=wgSessLer(); if(!s||Date.now()-s.ts>20*60*1000) tick(); }); }
+}
 // Supabase: configuração feita separadamente (Parte 2)
 // Bling: token gerenciado automaticamente pelo backend (OAuth2)
 
@@ -7401,6 +7435,11 @@ async function doLogin(){
     if(le){ le.textContent=erroLogin||'Usuário ou senha incorretos.'; le.style.display='block'; }
     return;
   }
+  wgSessSalvar(WG_TOKEN,found);
+  return iniciarSessao(found,viaDb,false);
+}
+// Monta o app para o usuário já autenticado (login com senha ou sessão retomada sem pedir senha)
+async function iniciarSessao(found,viaDb,retomada){
   // O login no servidor não devolve a categoria (Gerente Adm, Financeiro, Logística): completa a partir do cadastro
   if(!found.categoria){ const me=(usersCache||[]).find(x=>x.user===found.user); if(me){ found.categoria=me.categoria||null; if(!found.email) found.email=me.email||''; } }
   CU=found;
@@ -7430,7 +7469,7 @@ async function doLogin(){
   else if(isAG||found.categoria==='gerente_adm'||CATS_FLUXO.includes(found.categoria)){ document.getElementById('vf-wrap').style.display='block'; }
   document.getElementById('sdot').className='sdot ok';
   document.getElementById('slbl').textContent=viaDb?'Conectado · Supabase':'Modo local';
-  audit('login','Login realizado');
+  if(!retomada) audit('login','Login realizado');
   ['nav-pipeline','nav-tarefas','nav-qualificacao'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='flex';});
   (function(){var el=document.getElementById('nav-interacoes');if(el)el.style.display=(CU&&CU.role==='admin')?'flex':'none';})();
   // Mostrar menus imediatamente conforme papel (sem esperar sync)
@@ -7472,12 +7511,14 @@ async function doLogin(){
       }, 60000);
       iniciarNFTimer();
     }, 1000);
+    wgIniciarRenovacao();
   }
 }
 
 function doLogout(){
   audit('login','Logout realizado');
-  WG_TOKEN=null;
+  WG_TOKEN=null; wgSessLimpar();
+  if(window._wgRenovTimer){ clearInterval(window._wgRenovTimer); window._wgRenovTimer=null; }
   if(window._nfTimer) clearInterval(window._nfTimer);
   CU=null;editId=null;
   document.getElementById('login-screen').style.display='flex';
@@ -21294,6 +21335,24 @@ FINX['fin-t-cfg-naturezas']=async el=>{
     document.getElementById('fx-nat').outerHTML=fxTab([['Código no Bling'],['Natureza'],['Situação'],['']],rows,560)+'<div style="font-size:11px;color:var(--txt-mid);margin-top:6px;">O CFOP é definido pelo Bling conforme a natureza e a UF do cliente. A API não permite alterar impostos de cada item.</div>';
   }catch(e){ const n=document.getElementById('fx-nat'); if(n) n.innerHTML='<span style="color:#B03A2E;">Não foi possível ler as naturezas agora: '+nfEsc(e.message)+'</span>'; }
 };
+// Abre o sistema já logado quando há sessão guardada (a senha só é pedida se o servidor recusar o acesso)
+(async function wgRetomarSessao(){
+  const s=wgSessLer(); if(!s) return;
+  const ls=document.getElementById('login-screen'); if(ls) ls.style.visibility='hidden';
+  WG_TOKEN=s.token;
+  let r=await wgRenovarSessao();
+  if(!r.ok&&r.rede){ await new Promise(function(x){ setTimeout(x,1500); }); r=await wgRenovarSessao(); }
+  if(!r.ok){
+    WG_TOKEN=null; if(ls) ls.style.visibility='';
+    const le=document.getElementById('lerr');
+    if(r.invalida){ wgSessLimpar(); if(le){ le.textContent='Seu acesso expirou. Entre novamente.'; le.style.display='block'; } }
+    else if(le){ le.textContent='Sem conexão com o servidor. Sua sessão continua guardada: confira a internet e recarregue a página.'; le.style.display='block'; }
+    return;
+  }
+  try{ usersCache=await dbUsers(); }catch(e){ usersCache=usersCache||[]; }
+  await iniciarSessao(r.user,true,true);
+  if(ls) ls.style.visibility='';
+})();
 </script>
 </body>
 </html>
