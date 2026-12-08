@@ -12034,6 +12034,23 @@ async function atualizarListMeta(){
     </div>
   </div>`;
 }
+// Possível pedido duplicado: mesmo cliente + mesmos rótulos e quantidades (preço pode mudar por desconto) + criados com até 3 dias de diferença.
+// Só avisa (etiqueta); quem cancela é o vendedor. Aceita pedido do navegador (p.cliente/p.items) ou linha do banco já normalizada.
+function dupChave(cli,itens){
+  const c=cli||{}, nome=String(c.razao||'').trim().toLowerCase(), doc=String(c.cnpj||c.cpf||'').replace(/\D/g,'');
+  const its=(Array.isArray(itens)?itens:[]).filter(i=>i&&!i.bonif).map(i=>String(i.nome||'').trim().toLowerCase()+'|'+(Number(i.qty)||0)).sort().join(';');
+  return its?((nome||doc)+'#'+its):'';
+}
+function pedidosDuplicados(arr){
+  const por={}; (arr||[]).forEach(x=>{ if(x&&x.key&&x.status==='fechado') (por[x.key]=por[x.key]||[]).push(x); });
+  const out={};
+  Object.keys(por).forEach(k=>{ const g=por[k]; if(g.length<2) return;
+    g.forEach(a=>{ const o=g.find(b=>b.id!==a.id&&Math.abs((a.ts||0)-(b.ts||0))<3*86400000); if(o) out[a.id]=o.id; }); });
+  return out;
+}
+function dupEtiqueta(outroId){
+  return outroId?' <span class="ps-x" title="Existe outro pedido fechado deste cliente com os mesmos rótulos e quantidades ('+outroId+'). Se for cópia, o vendedor deve excluir a que sobrou.">⚠ Possível duplicado de '+outroId+'</span>':'';
+}
 function renderList(){
   const isAdmin=CU.role==='admin';
   const isGerente=CU.role==='gerente'||CU.role==='coordenador';
@@ -12100,6 +12117,7 @@ function renderList(){
   const cont=document.getElementById('list-container');
   if(!lista.length){cont.innerHTML='<div class="empty"><p>Nenhum pedido encontrado.</p></div>';return;}
   const isDelTab=(CU.role==='admin'||CU.role==='gerente')&&listTab==='excluidos';
+  const _dupMap=isDelTab?{}:pedidosDuplicados(S.pedidos().filter(x=>!x.deletedAt).map(x=>({id:x.id,status:x.status,ts:new Date(x.createdAt||x.data||0).getTime(),key:dupChave(x.cliente,x.items)})));
   cont.innerHTML=lista.map(p=>{
     const canEdit=CU.role==='admin'||CU.role==='gerente'||(p.vendedor===CU.user);
     const canDel=(p.vendedor===CU.user||CU.role==='admin')&&!isDelTab;
@@ -12120,7 +12138,7 @@ function renderList(){
       }catch(ex){_dtIns=null;}
     }
     const _dtStr=(_dtIns&&!isNaN(_dtIns.getTime()))?_dtIns.toLocaleDateString('pt-BR'):'—';
-    return `<div class="pc"><div style="flex:1;min-width:0;"><span class="pi-name">${p.cliente?.razao||'—'} ${ctb}${bonTag}</span><span class="pi-sub">${p.id} · Inserido em: ${_dtStr}${vLine} ${commB}${delInfo}</span></div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${stHtml}${isDelTab?'':fluxoNFHtml(p)+fluxoCobHtml(p)+fluxoEnvHtml(p)+fluxoEvHtml(p)}<span class="p-total">${fmtBRL(p.total)}</span>${(canEdit||canViewDel)&&isDelTab?`<button class="bsm bsm-w" onclick="openEditReadonly('${p.id}')">👁 Ver</button>`:''}${canEdit&&!isDelTab?`<button class="bsm bsm-w" onclick="openEdit('${p.id}')">✏️ Abrir</button>`:''}${canRestore?`<button class="bsm" style="background:#FFF8EC;color:var(--wine);border:1px solid var(--gold);" onclick="openRestoreModal('${p.id}')">↩️ Restaurar</button>`:''}${canDel?`<button class="bsm bsm-d" onclick="askDel('${p.id}',event)">🗑</button>`:''}</div></div>`;
+    return `<div class="pc"><div style="flex:1;min-width:0;"><span class="pi-name">${p.cliente?.razao||'—'} ${ctb}${bonTag}${dupEtiqueta(_dupMap[p.id])}</span><span class="pi-sub">${p.id} · Inserido em: ${_dtStr}${vLine} ${commB}${delInfo}</span></div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${stHtml}${isDelTab?'':fluxoNFHtml(p)+fluxoCobHtml(p)+fluxoEnvHtml(p)+fluxoEvHtml(p)}<span class="p-total">${fmtBRL(p.total)}</span>${(canEdit||canViewDel)&&isDelTab?`<button class="bsm bsm-w" onclick="openEditReadonly('${p.id}')">👁 Ver</button>`:''}${canEdit&&!isDelTab?`<button class="bsm bsm-w" onclick="openEdit('${p.id}')">✏️ Abrir</button>`:''}${canRestore?`<button class="bsm" style="background:#FFF8EC;color:var(--wine);border:1px solid var(--gold);" onclick="openRestoreModal('${p.id}')">↩️ Restaurar</button>`:''}${canDel?`<button class="bsm bsm-d" onclick="askDel('${p.id}',event)">🗑</button>`:''}</div></div>`;
   }).join('');
 }
 function openEdit(id){
@@ -20725,7 +20743,8 @@ async function fxCarregarFila(){
   const ini=(flx||[]).map(x=>String(x.criado_em||'')).filter(Boolean).sort()[0]||'';
   const antigo=p=>!F[p.id]&&ini&&String(p.created_at||'')<ini;
   FX.filaAnteriores=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&antigo(p)).length;
-  FX.fila=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&!antigo(p)&&!(F[p.id]&&F[p.id].nf_status==='emitida')).map(p=>({p,f:F[p.id]||null,v:fxValidaPed(p)}));
+  const _dupF=pedidosDuplicados((peds||[]).filter(p=>!p.excluido).map(p=>({id:p.id,status:p.status,ts:new Date(p.created_at||0).getTime(),key:dupChave(fxJ(p.cliente_snapshot),fxJ(p.itens_snapshot))})));
+  FX.fila=(peds||[]).filter(p=>!p.excluido&&p.status==='fechado'&&!antigo(p)&&!(F[p.id]&&F[p.id].nf_status==='emitida')).map(p=>({p,f:F[p.id]||null,v:fxValidaPed(p),dup:_dupF[p.id]||null}));
 }
 const FXNF_SIT={'1':'Pendente','2':'Cancelada','3':'Aguardando recibo','4':'Rejeitada','5':'Autorizada','6':'Emitida (DANFE)','7':'Registrada','8':'Aguardando protocolo','9':'Denegada'};
 function fxNfEtapa(o){ if(!o.p.bling_id) return {k:'nao_enviado',txt:'Não enviado ao Bling',cor:'#B03A2E'}; const e=o.f&&o.f.nf_etapa;
@@ -20739,7 +20758,7 @@ FINX['fin-t-nf-fila']=async el=>{
   const env=T.filter(o=>o.p.bling_id).length, nao=T.length-env, ok=T.filter(compl).length, pend=T.length-ok;
   const L=T.filter(o=>ff==='todos'||(ff==='enviados'&&o.p.bling_id)||(ff==='nao'&&!o.p.bling_id)||(ff==='ok'&&compl(o))||(ff==='pend'&&!compl(o)));
   const rows=L.map(o=>{ const c=fxJ(o.p.cliente_snapshot), falta=o.v.filter(x=>!x.ok&&x.txt!=='Pedido enviado ao Bling'), et=fxNfEtapa(o);
-    return '<tr'+(o.p.bling_id?'':' style="background:#FBEDEA;"')+'>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>')+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
+    return '<tr'+(o.p.bling_id?'':' style="background:#FBEDEA;"')+'>'+fxTd('<b>'+nfEsc(o.p.id)+'</b><div style="font-size:10px;color:var(--txt-mid);">'+(o.p.created_at?cobFmtData(o.p.created_at):'')+' · '+nfEsc(o.p.vendedor_login||'')+'</div>'+(o.dup?'<div style="font-size:10px;font-weight:bold;color:#B03A2E;" title="Mesmo cliente, rótulos e quantidades de outro pedido fechado. O vendedor deve excluir a cópia.">⚠ Possível duplicado de '+nfEsc(o.dup)+'</div>':''))+fxTd(nfEsc(c.razao||c.fantasia||'—'))+fxTd(nfEsc(String(o.p.tipo||'').toUpperCase()))+fxTd(fmtBRL(o.p.total),'right')
       +fxTd('<span style="font-weight:bold;color:'+et.cor+';">'+nfEsc(o.p.bling_id?'Enviado ao Bling':'⚠ Não enviado ao Bling')+'</span>'+(o.p.bling_id?'<div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(et.txt)+'</div>':''))
       +fxTd(falta.length?'<span style="color:#B03A2E;">'+falta.map(x=>nfEsc(x.txt)).join('; ')+'</span>':'<span style="color:#1F5C2E;font-weight:bold;">Cadastro completo</span>')
       +fxTd((o.f&&o.f.nf_erro?'<div style="font-size:10px;color:#B03A2E;">'+nfEsc(o.f.nf_erro)+'</div>':'')+(o.p.bling_id?'<span style="font-size:10px;color:var(--txt-mid);">Emitir a NF no Bling</span>':'<span style="font-size:10px;color:var(--txt-mid);">Enviar ao Bling na tela do pedido</span>'))+'</tr>'; });
