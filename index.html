@@ -7478,14 +7478,10 @@ async function iniciarSessao(found,viaDb,retomada){
   // Em background: subir pedidos locais para Supabase e depois sincronizar
   if(viaDb){
     setTimeout(async ()=>{
-      // 1. Subir pedidos que estão só no localStorage para o Supabase
-      const locais=S.pedidos();
-      if(locais.length){
-        for(const p of locais){
-          try{ await dbSavePedido(p); }catch(e){}
-        }
-      }
-      // 2. Sincronizar do Supabase (puxa tudo incluindo pedidos de outros vendedores)
+      // O banco é a fonte da verdade: NÃO reenviar os pedidos guardados neste navegador (a cópia local pode estar velha
+      // e sobrescrevia correções feitas no banco ou por outra pessoa). A sincronização abaixo já sobe só os pedidos
+      // que existem apenas aqui e ainda não estão no banco.
+      // Sincronizar do Supabase (puxa tudo incluindo pedidos de outros vendedores)
       await syncFromSupabase();
       try{ await carregarPermissoes(); await carregarCfgCRM(); aplicarMenusAdm(); }catch(e){/* mantém menus já exibidos */}
       carregarAlcadas();
