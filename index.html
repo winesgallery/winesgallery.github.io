@@ -8863,12 +8863,13 @@ async function renderAmostras(){
     const chefeNome=chefeLogin?((usersCache.find(u=>u.user===chefeLogin)||{}).name||chefeLogin):'Gerente';
     const stTxt=r.status==='aguarda_gerente'?('⏳ Aguarda '+chefeNome):(statusLabel[r.status]||r.status);
     const aguardaEnvio=r.status==='aprovado'&&!r.enviado_em;
+    const nfTxt=r.nf_numero?('🧾 NF '+r.nf_numero+(r.nf_status==='cancelada'?' cancelada':(r.nf_status?' '+r.nf_status:''))):'';
     const blingTxt=r.status==='aprovado'&&r.bling_id?('🔗 Bling #'+r.bling_id+' — emitir NF (remessa em doação) no Bling'):'';
     const envioTxt=r.status!=='aprovado'?'':(r.enviado_em?('📦 Enviada em '+new Date(r.enviado_em).toLocaleDateString('pt-BR')+(r.enviado_por?' por '+((usersCache.find(u=>u.user===r.enviado_por)||{}).name||r.enviado_por):'')):(amEnvioVisivel()?'📦 Aguardando envio':''));
     return `<div class="pc" style="flex-direction:column;align-items:stretch;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <div><span class="pi-name">${r.cliente_nome||'—'}</span> <span style="font-size:10px;color:var(--txt-mid);">${r.cliente_cnpj||''}</span></div>
-        <span style="font-size:11px;font-weight:bold;color:${statusColor[r.status]||'var(--txt-mid)'};">${stTxt}${envioTxt?' · '+envioTxt:''}${blingTxt?' · '+blingTxt:''}</span>
+        <span style="font-size:11px;font-weight:bold;color:${statusColor[r.status]||'var(--txt-mid)'};">${stTxt}${envioTxt?' · '+envioTxt:''}${blingTxt?' · '+blingTxt:''}${nfTxt?' · '+nfTxt:''}</span>
       </div>
       <div style="font-size:11px;color:var(--txt-mid);margin-bottom:6px;">
         ${r.data_degustacao?'📅 '+new Date(r.data_degustacao+'T12:00:00').toLocaleDateString('pt-BR'):''} 
@@ -8892,12 +8893,14 @@ async function renderAmostras(){
   }).join('');
 }
 
+function amOpcoesVinho(){ return '<option value="" data-b2b="0">— Selecione o vinho —</option>'+CAT.filter(w=>w.ativo!==false).map(w=>`<option value="${w.nome}" data-b2b="${w.b2b}">${w.nome}</option>`).join(''); }
 function openNovaAmostra(){
-  // Popular selects de produtos
+  // começa limpo: sem vinho pré-selecionado (antes vinha Lunea Malbec e ia junto no pedido)
+  ['am-nome','am-cnpj','am-data','am-end','am-obs'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; });
   const wrap=document.getElementById('am-itens-wrap');
-  wrap.querySelectorAll('.am-select').forEach(sel=>{
-    sel.innerHTML=CAT.filter(w=>w.ativo!==false).map(w=>`<option value="${w.nome}" data-b2b="${w.b2b}">${w.nome}</option>`).join('');
-  });
+  const linhas=wrap.querySelectorAll(':scope > div'); linhas.forEach((l,i)=>{ if(i>0) l.remove(); });
+  wrap.querySelectorAll('.am-select').forEach(sel=>{ sel.innerHTML=amOpcoesVinho(); sel.value=''; sel.setAttribute('onchange','atualizarInfoRegra()'); });
+  wrap.querySelectorAll('.am-qty').forEach(q=>{ q.value=1; q.setAttribute('oninput','atualizarInfoRegra()'); });
   atualizarInfoRegra();
   document.getElementById('modal-amostra').classList.add('open');
 }
@@ -8905,7 +8908,7 @@ function addLinhaAmostra(){
   const wrap=document.getElementById('am-itens-wrap');
   const div=document.createElement('div');
   div.style.cssText='display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-bottom:6px;';
-  div.innerHTML=`<select class="fi am-select" style="font-size:11px;padding:5px 6px;" onchange="atualizarInfoRegra()">${CAT.filter(w=>w.ativo!==false).map(w=>`<option value="${w.nome}" data-b2b="${w.b2b}">${w.nome}</option>`).join('')}</select>
+  div.innerHTML=`<select class="fi am-select" style="font-size:11px;padding:5px 6px;" onchange="atualizarInfoRegra()">${amOpcoesVinho()}</select>
     <input type="number" class="fi am-qty" min="1" value="1" style="width:55px;font-size:11px;padding:5px 6px;" oninput="atualizarInfoRegra()">
     <span class="am-valor" style="font-size:11px;color:var(--txt-mid);min-width:60px;text-align:right;">R$ —</span>
     <button class="bsm bsm-d" onclick="removerLinhaAmostra(this)">✕</button>`;
@@ -8951,9 +8954,9 @@ async function salvarAmostra(){
     const sel=row.querySelector('.am-select');
     const qty=parseInt(row.querySelector('.am-qty')?.value)||0;
     const b2b=parseFloat(sel?.selectedOptions[0]?.dataset?.b2b)||0;
-    if(sel&&qty>0){itens.push({nome:sel.value,qty,b2b,valor:qty*b2b});totalGarrafas+=qty;totalValor+=qty*b2b;}
+    if(sel&&sel.value&&qty>0){itens.push({nome:sel.value,qty,b2b,valor:qty*b2b});totalGarrafas+=qty;totalValor+=qty*b2b;}
   });
-  if(!itens.length){showToast('Adicione pelo menos um produto');return;}
+  if(!itens.length){showToast('Escolha pelo menos um vinho');return;}
   const isGerente=CU.role==='gerente'||CU.role==='coordenador';
   const precisaAdmin=totalGarrafas>LIMITE_GARRAFAS||totalValor>LIMITE_VALOR;
   let status;
