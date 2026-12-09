@@ -866,6 +866,13 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
           <div class="pf"><label>Entregar até (opcional)</label><input class="fi" type="date" id="f-entregar" title="Data limite para o cliente receber. A Logística vê este prazo."></div>
         </div>
         <div class="parc-list" id="parc-list"><div style="font-size:10px;color:var(--txt-mid);padding:7px 0;">Preencha data e forma de pagamento.</div></div>
+        <div id="comp-box" style="display:none;margin-top:10px;padding:10px 12px;border:1px dashed var(--gold);border-radius:6px;background:#FFFDF8;">
+          <div style="font-size:11px;font-weight:bold;color:var(--wine);">Comprovante de pagamento <span style="font-weight:normal;color:var(--txt-mid);">· Pix, transferência ou cartão</span></div>
+          <div style="font-size:10px;color:var(--txt-mid);margin:2px 0 6px;">Anexe o comprovante (foto, print ou PDF, até 3 MB). O Financeiro confere e confirma o pagamento.</div>
+          <div id="comp-atual" style="font-size:12px;margin-bottom:6px;"></div>
+          <input type="file" id="comp-file" accept="image/*,.pdf" onchange="compEscolher(this)" style="font-size:11px;">
+          <div id="comp-msg" style="font-size:11px;margin-top:4px;"></div>
+        </div>
       </div>
       <!-- COMENTÁRIOS -->
       <div class="sh" style="margin-top:16px;">COMENTÁRIOS <span style="font-size:9px;font-weight:normal;color:var(--gold-light);">Visível para gerentes e admins</span></div>
@@ -5048,8 +5055,9 @@ function cobAbrirBaixa(pid,parcela){
   document.getElementById('bx-info').textContent=((p.cliente&&p.cliente.razao)||'')+' · '+pid+(parcela?' · parcela '+parcela:'')+' · '+fmtBRL(parcela?(cobParcelas(p).find(x=>x.n===parcela)||{valor:0}).valor:(p.total||0));
   document.getElementById('bx-data').value=new Date().toISOString().slice(0,10);
   document.getElementById('bx-obs').value=''; document.getElementById('bx-file').value='';
-  document.getElementById('bx-lbl').textContent=parcela?'Comprovante (opcional) — até 3 MB':'Comprovante de pagamento (obrigatório) — até 3 MB';
-  document.getElementById('bx-msg').textContent=''; document.getElementById('bx-save').disabled=false;
+  const _cv=(!parcela&&p.comprovante&&p.comprovante.url)?p.comprovante:null;
+  document.getElementById('bx-lbl').textContent=parcela?'Comprovante (opcional) — até 3 MB':(_cv?'O vendedor já anexou o comprovante. Anexe outro só se quiser trocar — até 3 MB':'Comprovante de pagamento (obrigatório) — até 3 MB');
+  document.getElementById('bx-msg').innerHTML=_cv?'<a href="'+nfUrl(_cv.url)+'" target="_blank" rel="noopener">📎 Abrir comprovante do vendedor ('+nfEsc(_cv.nome||'arquivo')+')</a>':''; document.getElementById('bx-save').disabled=false;
   document.getElementById('modal-baixa').classList.add('open');
 }
 async function cobSalvarBaixa(){
@@ -5058,10 +5066,10 @@ async function cobSalvarBaixa(){
   const msg=document.getElementById('bx-msg'), btn=document.getElementById('bx-save');
   const file=document.getElementById('bx-file').files[0], data=document.getElementById('bx-data').value, obs=document.getElementById('bx-obs').value.trim();
   if(!data){ msg.style.color='var(--red)'; msg.textContent='Informe a data do pagamento.'; return; }
-  if(!parcela&&!file){ msg.style.color='var(--red)'; msg.textContent='Anexe o comprovante de pagamento.'; return; }
+  if(!parcela&&!file&&!(p.comprovante&&p.comprovante.url)){ msg.style.color='var(--red)'; msg.textContent='Anexe o comprovante de pagamento.'; return; }
   btn.disabled=true; msg.style.color='var(--txt-mid)'; msg.textContent='Salvando…';
   try{
-    const comp=file?await nfUpload(file,'comprovantes'):null;
+    const comp=file?await nfUpload(file,'comprovantes'):((!parcela&&p.comprovante&&p.comprovante.url)?p.comprovante.url:null);
     const agora=new Date().toISOString();
     if(!parcela){
       await dbCall('update','pedido_fluxo',{data:{pagamento_status:'confirmado',pagamento_comprovante_url:comp,pagamento_confirmado_por:CU.user,pagamento_confirmado_em:agora,pagamento_obs:obs||null},filters:{pedido_id:pid}});
@@ -5223,6 +5231,7 @@ function pedidoToDb(p, userId){
     ...(p.blingSentAt?{bling_sent_at:p.blingSentAt}:{}),
     ...((p.entregarAte||p._entCol)?{entregar_ate:p.entregarAte||null}:{}),
     ...((p.bonif||p._bonCol)?{bonif_status:p.bonif?p.bonif.status:null,bonif_por:p.bonif?(p.bonif.por||null):null,bonif_em:p.bonif?(p.bonif.em||null):null,bonif_obs:p.bonif?(p.bonif.obs||null):null,bonif_sig:p.bonif?(p.bonif.sig||null):null}:{}),
+    ...((p.comprovante||p._compCol)?{comprovante_url:p.comprovante?p.comprovante.url:null,comprovante_nome:p.comprovante?(p.comprovante.nome||null):null,comprovante_em:p.comprovante?(p.comprovante.em||null):null,comprovante_por:p.comprovante?(p.comprovante.por||null):null}:{}),
     excluido: !!(p.deletedAt),
     excluido_at: p.deletedAt||null,
     cliente_snapshot: JSON.stringify(p.cliente||{}),
@@ -5246,6 +5255,7 @@ function dbToPedido(row){
     bonif: row.bonif_status?{status:row.bonif_status,por:row.bonif_por||'',em:row.bonif_em||'',obs:row.bonif_obs||'',sig:row.bonif_sig||''}:null, _bonCol:('bonif_status' in row),
     blingSentAt: row.bling_sent_at||null,
     entregarAte: row.entregar_ate?String(row.entregar_ate).slice(0,10):null, _entCol:('entregar_ate' in row),
+    comprovante: row.comprovante_url?{url:row.comprovante_url,nome:row.comprovante_nome||'',em:row.comprovante_em||'',por:row.comprovante_por||''}:null, _compCol:('comprovante_url' in row),
     deletedAt: row.excluido_at||null,
     cliente: tryParse(row.cliente_snapshot, {}),
     items: row.itens_snapshot ? tryParse(row.itens_snapshot, []) : (row._itens||[]),
@@ -11186,12 +11196,49 @@ function polCartaoAplicar(forma,tot){
   const regra='Regra do cartão ('+polNomeCanal(pedCtx.canal)+'): '+(r.max!=null?'até '+r.max+'x':'')+(r.max!=null&&r.min!=null?', ':'')+(r.min!=null?'parcela mínima de '+fmtBRL(r.min):'')+'.';
   msg.innerHTML=e?('<span style="color:#7A5200;">⚠️ '+e+(adm?' Permitido por ser Administrador.':'')+'</span>'):'<span style="color:var(--txt-mid);">💳 '+regra+'</span>';
 }
+// ── Comprovante de pagamento anexado pelo vendedor (Pix, transferência, cartão) ──
+let compPend=null; // {url,nome,em,por}
+function compAtualizarBox(){
+  const box=document.getElementById('comp-box'); if(!box) return;
+  const f=(document.getElementById('f-forma')||{}).value||'';
+  box.style.display=(f&&f!=='boleto')?'block':'none';
+  const at=document.getElementById('comp-atual'); if(!at) return;
+  at.innerHTML=compPend&&compPend.url
+    ?'📎 <a href="'+nfUrl(compPend.url)+'" target="_blank" rel="noopener">'+nfEsc(compPend.nome||'Comprovante')+'</a> <span style="color:var(--txt-mid);font-size:10px;">'+(compPend.por?'enviado por '+nfEsc(compPend.por):'')+(compPend.em?' em '+new Date(compPend.em).toLocaleString('pt-BR'):'')+'</span> <button type="button" class="bsm bsm-w" onclick="compRemover()" style="margin-left:6px;">Remover</button>'
+    :'<span style="color:var(--txt-mid);">Nenhum comprovante anexado.</span>';
+}
+async function compPersistir(){
+  // pedido já salvo: grava na hora, para o anexo não depender de clicar em Salvar
+  if(!editId) return;
+  const d=compPend?{comprovante_url:compPend.url,comprovante_nome:compPend.nome||null,comprovante_em:compPend.em||null,comprovante_por:compPend.por||null}:{comprovante_url:null,comprovante_nome:null,comprovante_em:null,comprovante_por:null};
+  await dbCall('update','pedidos',{data:d,filters:{id:editId}});
+  const l=S.pedidos(), q=l.find(x=>x.id===editId); if(q){ q.comprovante=compPend; q._compCol=true; S.saveP(l); }
+}
+async function compEscolher(inp){
+  const file=inp.files&&inp.files[0], msg=document.getElementById('comp-msg'); if(!file) return;
+  msg.style.color='var(--txt-mid)'; msg.textContent='Enviando…';
+  try{
+    const url=await nfUpload(file,'comprovantes');
+    compPend={url,nome:file.name,em:new Date().toISOString(),por:CU.user};
+    await compPersistir();
+    try{ audit('editar','Comprovante de pagamento anexado ao pedido',editId||undefined); }catch(e){}
+    msg.style.color='var(--green)'; msg.textContent=editId?'Comprovante anexado e salvo no pedido.':'Comprovante anexado. Salve o pedido para gravar.';
+  }catch(e){ msg.style.color='var(--red)'; msg.textContent='Erro: '+e.message; }
+  inp.value=''; compAtualizarBox();
+}
+async function compRemover(){
+  if(!confirm('Remover o comprovante anexado?')) return;
+  compPend=null;
+  try{ await compPersistir(); }catch(e){ showToast('Erro: '+e.message); }
+  compAtualizarBox();
+}
 function calcParc(){
   const data=document.getElementById('f-data').value;let forma=document.getElementById('f-forma').value;
   let np=parseInt(document.getElementById('f-parc').value)||1;const pr=document.getElementById('f-prazos').value;
   const tot=parseBRL(document.getElementById('t-geral').textContent);
   const cont=document.getElementById('parc-list');
   polFormaAplicar(forma,tot);forma=document.getElementById('f-forma').value;np=parseInt(document.getElementById('f-parc').value)||1;
+  try{ compAtualizarBox(); }catch(e){}
   if(!data||!forma){cont.innerHTML='<div style="font-size:10px;color:var(--txt-mid);padding:7px 0;">Preencha data e forma de pagamento.</div>';return;}
   const base=new Date(data+'T12:00:00');const pv=tot/np;
   let prazos=pr.trim()?pr.split(/[,;\s]+/).map(p=>parseInt(p)).filter(p=>!isNaN(p)):[];
@@ -11264,7 +11311,7 @@ function fillForm(p){
   const fat=p.faturamento||{};
   ['data','forma','prazos'].forEach(k=>document.getElementById('f-'+k).value=fat[k]||'');
   document.getElementById('f-entregar').value=p.entregarAte||'';
-  document.getElementById('f-parc').value=fat.parcelas||'1';calcParc();
+  document.getElementById('f-parc').value=fat.parcelas||'1';compPend=p.comprovante||null;document.getElementById('comp-msg').textContent='';calcParc();
   renderComments(p);
   document.getElementById('form-title').textContent='Editando Pedido';
   document.getElementById('form-sub').textContent=p.id+' · '+(p.cliente?.razao||'');
@@ -11502,6 +11549,7 @@ async function salvar(){
     total:parseBRL(document.getElementById('t-geral').textContent),
     faturamento:{data:document.getElementById('f-data').value,forma:document.getElementById('f-forma').value,parcelas:document.getElementById('f-parc').value,prazos:document.getElementById('f-prazos').value},
     entregarAte:document.getElementById('f-entregar').value||null,_entCol:existing?._entCol||false,
+    comprovante:(document.getElementById('f-forma').value&&document.getElementById('f-forma').value!=='boleto')?compPend:null,_compCol:existing?._compCol||false,
     comments:existing?.comments||[],blingId:existing?.blingId||null,blingSentAt:existing?.blingSentAt||null,
     history:[...(existing?.history||[]),{ts:new Date().toISOString(),by:CU.user,byName:CU.name,action:isNew?'criar':'editar',snapshot:{status:oStatus,items:[...items],total:parseBRL(document.getElementById('t-geral').textContent)}}],
   };
@@ -11927,6 +11975,7 @@ function renderClientes(){
 // CLEAR FORM
 // ══════════════════════════════════════════════
 function clearForm(){
+  compPend=null; try{ document.getElementById('comp-msg').textContent=''; }catch(e){}
   ['razao','fantasia','cnpj','ie','cpf','end','cidade','cep','tel','email','vendedor'].forEach(k=>document.getElementById('c-'+k).value='');
   document.getElementById('extra-fields').innerHTML='';document.getElementById('ot-body').innerHTML='';
   bonifItens=[];bonifAtual=null;try{bonifRender();}catch(e){}
@@ -20991,7 +21040,7 @@ FINX['fin-t-rc-pag']=async el=>{
   try{ await carregarFluxo(); }catch(e){}
   const pode=podeNF(), L=fxRcbFiltro(fxRcbBase().filter(p=>!p.isAmostra&&cobAvista(p)&&(fluxoCache[p.id]||{}).pagamento_status!=='confirmado')).sort((a,b)=>(fxRcbDias(b)||0)-(fxRcbDias(a)||0));
   const tot=L.reduce((s,p)=>s+fxN(p.total),0), semNF=L.filter(p=>(fluxoCache[p.id]||{}).nf_status!=='emitida').length;
-  const rows=L.map(p=>{ const f=fluxoCache[p.id], d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p))+fxTd(fmtBRL(p.total||0),'right')+fxTd(nfEsc(FXRC_FORMA[f.pagamento_forma||(p.faturamento&&p.faturamento.forma)]||'—'))+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBaixa(\''+nfEsc(p.id)+'\',0)">Lançar comprovante</button>'+((f.pagamento_forma||(p.faturamento&&p.faturamento.forma))==='cartao'?' <button class="btn-ol" style="padding:6px 10px;" onclick="pagInformarLink(\''+nfEsc(p.id)+'\')">'+(f.link_pagamento_url?'Link ✓':(f.link_pagamento_solicitado_em?'🔔 Informar link':'Informar link'))+'</button>':''):'—')+'</tr>'; });
+  const rows=L.map(p=>{ const f=fluxoCache[p.id], d=fxRcbDias(p); return '<tr>'+fxTd(fxRcbCli(p)+(p.comprovante&&p.comprovante.url?'<br><a href="'+nfUrl(p.comprovante.url)+'" target="_blank" rel="noopener" style="font-size:10px;font-weight:bold;color:#1F5C2E;">📎 Comprovante enviado pelo vendedor</a>':''))+fxTd(fmtBRL(p.total||0),'right')+fxTd(nfEsc(FXRC_FORMA[f.pagamento_forma||(p.faturamento&&p.faturamento.forma)]||'—'))+fxTd(fxRcbNF(p))+fxTd(d==null?'—':d+' dia(s)')+fxTd(pode?'<button class="btn-grn" style="padding:6px 12px;" onclick="cobAbrirBaixa(\''+nfEsc(p.id)+'\',0)">Lançar comprovante</button>'+((f.pagamento_forma||(p.faturamento&&p.faturamento.forma))==='cartao'?' <button class="btn-ol" style="padding:6px 10px;" onclick="pagInformarLink(\''+nfEsc(p.id)+'\')">'+(f.link_pagamento_url?'Link ✓':(f.link_pagamento_solicitado_em?'🔔 Informar link':'Informar link'))+'</button>':''):'—')+'</tr>'; });
   el.innerHTML=fxTit('Aguardando comprovante de pagamento','Pedidos pagos à vista (Pix, transferência ou cartão) que ainda esperam o comprovante. Ao lançar o comprovante, o pagamento fica confirmado e o pedido segue para a Logística (se a NF já estiver emitida).',fxRcbBusca())
    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+fxKpi('Pedidos aguardando',String(L.length),L.length?'#B9770E':'#1F5C2E')+fxKpi('Valor aguardando',fmtBRL(tot))+fxKpi('Ainda sem NF',String(semNF))+'</div>'
    +fxCard('Pedidos à vista sem comprovante',fxTab([['Cliente / pedido'],['Valor','right'],['Forma'],['Nota fiscal'],['Esperando'],['Ação']],rows,860))
