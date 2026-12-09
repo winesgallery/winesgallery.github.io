@@ -3115,8 +3115,8 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 <div id="bol-m-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div><input type="hidden" id="bol-m-ped">
 <div id="bol-m-lista"></div><div id="bol-m-msg" style="font-size:12px;margin-top:6px;"></div>
 <div class="modal-btns"><button class="btn-clr" onclick="closeModal('modal-bol')">Cancelar</button><button class="btn-grn" id="bol-m-save" onclick="cobSalvarBoletos()" style="padding:9px 18px;">Salvar boletos</button></div></div></div>
-<div class="modal-bg" id="modal-baixa"><div class="modal"><h3 id="bx-titulo">Confirmar pagamento</h3>
-<div id="bx-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div><input type="hidden" id="bx-ped"><input type="hidden" id="bx-parc">
+<div class="modal-bg" id="modal-baixa"><div class="modal" style="max-width:640px;width:96vw;max-height:94vh;overflow:auto;"><h3 id="bx-titulo">Confirmar pagamento</h3>
+<div id="bx-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div><div id="bx-prev" style="display:none;margin-bottom:10px;"></div><input type="hidden" id="bx-ped"><input type="hidden" id="bx-parc">
 <label class="mlbl">Data do pagamento</label><input class="mfi" id="bx-data" type="date">
 <label class="mlbl" id="bx-lbl">Comprovante</label><input class="mfi" id="bx-file" type="file" accept="application/pdf,image/*">
 <label class="mlbl">Observação (opcional)</label><input class="mfi" id="bx-obs" type="text">
@@ -5057,8 +5057,17 @@ function cobAbrirBaixa(pid,parcela){
   document.getElementById('bx-obs').value=''; document.getElementById('bx-file').value='';
   const _cv=(!parcela&&p.comprovante&&p.comprovante.url)?p.comprovante:null;
   document.getElementById('bx-lbl').textContent=parcela?'Comprovante (opcional) — até 3 MB':(_cv?'O vendedor já anexou o comprovante. Anexe outro só se quiser trocar — até 3 MB':'Comprovante de pagamento (obrigatório) — até 3 MB');
-  document.getElementById('bx-msg').innerHTML=_cv?'<a href="'+nfUrl(_cv.url)+'" target="_blank" rel="noopener">📎 Abrir comprovante do vendedor ('+nfEsc(_cv.nome||'arquivo')+')</a>':''; document.getElementById('bx-save').disabled=false;
+  document.getElementById('bx-msg').innerHTML=''; bxPreview(_cv); document.getElementById('bx-save').disabled=false;
   document.getElementById('modal-baixa').classList.add('open');
+}
+function bxPreview(cv){
+  const box=document.getElementById('bx-prev'); if(!box) return;
+  if(!cv||!nfUrl(cv.url)){ box.style.display='none'; box.innerHTML=''; return; }
+  const u=nfUrl(cv.url), nome=String(cv.nome||''), pdf=/\.pdf(\?|$)/i.test(nome)||/\.pdf(\?|$)/i.test(String(cv.url).split('?')[0]);
+  box.style.display='block';
+  box.innerHTML='<div style="font-size:11px;font-weight:bold;color:var(--wine);margin-bottom:4px;">Comprovante enviado pelo vendedor'+(cv.por?' ('+nfEsc(cv.por)+')':'')+' <a href="'+u+'" target="_blank" rel="noopener" style="font-weight:normal;margin-left:8px;">abrir em nova aba ↗</a></div>'
+    +(pdf?'<iframe src="'+u+'" style="width:100%;height:380px;border:1px solid var(--gold);border-radius:6px;background:#fff;"></iframe>'
+          :'<div style="max-height:380px;overflow:auto;border:1px solid var(--gold);border-radius:6px;background:#fff;text-align:center;"><img src="'+u+'" alt="Comprovante" style="max-width:100%;"></div>');
 }
 async function cobSalvarBaixa(){
   const pid=document.getElementById('bx-ped').value, parcela=parseInt(document.getElementById('bx-parc').value)||0;
