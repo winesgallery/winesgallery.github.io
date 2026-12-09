@@ -3449,7 +3449,7 @@ async function fluxoRegistrarEnvioBling(p){
     await dbCall('insert','pedido_fluxo',{data:row});
     fluxoCache[p.id]=row; fluxoDisponivel=true;
     fluxoHist(p.id,'bling','Pedido enviado ao Bling');
-  }catch(e){ console.warn('Fluxo não registrado:',e.message); }
+  }catch(e){ try{ const r=await dbCall('select','pedido_fluxo',{select:'*',filters:{pedido_id:p.id}}); if(r&&r[0]){ fluxoCache[p.id]=r[0]; fluxoDisponivel=true; return; } }catch(_){} console.warn('Fluxo não registrado:',e.message); }
 }
 
 const PILL_COR={ok:'#E3F1E6;color:#1F5C2E;border-color:#9CC4A4',pend:'#FFF1D0;color:#7A5200;border-color:#D9B96A',bad:'#FBE4E1;color:#8A2A22;border-color:#E0A29B',info:'#E1ECF7;color:#1B4B7A;border-color:#A9C4E2',na:'#F2F0EE;color:#8A7F78;border-color:#DDD6CF'};
@@ -8577,6 +8577,7 @@ function showPage(name){
   if(name==='tabelas-politicas') renderTabPol();
   if(name==='precos')   renderPrecos();
   if(name==='list')     { initListMesFiltro(); renderList(); atualizarListMeta(); }
+  if(name==='new')      { try{ estTravaCarregar().then(()=>{ if(estTrava.ativa) document.querySelectorAll('#ot-body tr').forEach(r=>updateRow(r)); }); }catch(e){} }
   if(name==='clientes') renderClientes();
   if(name==='cli-hist') renderCliHist();
   if(name==='audit')    renderAudit();
@@ -9120,7 +9121,7 @@ async function renderEstoque(){
   try{
     if(estoqueTabAtual==='locais'){ await estCarregar(); renderEstLocais(div); return; }
     if(estoqueTabAtual==='valor'){ await estCarregar(); renderEstValor(div); return; }
-    if(estoqueTabAtual==='reservas'){ await estCarregar(); try{ await carCarregar(); }catch(e){} await resCarregar(); renderReservas(div); return; }
+    if(estoqueTabAtual==='reservas'){ await estCarregar(); try{ await carCarregar(); }catch(e){} await resCarregar(); await estTravaFlag(); renderReservas(div); return; }
     if(estoqueTabAtual==='ontrade'){ await estCarregar(); await carCarregar(); renderCobertura(div); return; }
     if(estoqueTabAtual==='produtos'){ await estCarregar(); if(estTemLocais()){ renderEstPorLocal(div); return; } }
     if(estoqueTabAtual==='movimentos'){
@@ -9306,6 +9307,95 @@ function renderCobertura(div){
   div.innerHTML=(semLocal?'<div style="background:#FFF3CD;color:#7A5200;padding:10px;border-radius:8px;font-size:12px;margin-bottom:10px;">⚠️ '+semLocal+' cliente(s) com carta cadastrada sem local de atendimento (não entram no cálculo).</div>':'')+
   '<div style="font-size:11px;color:var(--txt-mid);margin-bottom:8px;">Cobertura = saldo do local ÷ consumo mensal dos clientes On Trade atendidos por ele (histórico real quando existir, senão o esperado pelo vendedor). Menos de 1 mês = crítico; menos de 2 = atenção.</div>'+
   (linhas.length?'<div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;border-bottom:2px solid var(--stripe);"><th style="padding:7px 6px;">Rótulo</th><th style="padding:7px 6px;">Local</th><th style="padding:7px 6px;text-align:right;">Saldo</th><th style="padding:7px 6px;text-align:right;">Consumo/mês</th><th style="padding:7px 6px;text-align:right;">Cobertura</th><th style="padding:7px 6px;">Situação</th><th style="padding:7px 6px;">Clientes</th></tr></thead><tbody>'+linhas.map(l=>'<tr style="border-bottom:0.5px solid var(--stripe);"><td style="padding:6px;"><b>'+nfEsc(l.n)+'</b></td><td style="padding:6px;">'+nfEsc((estLocais.find(x=>x.id===l.lid)||{}).nome||l.lid)+'</td><td style="padding:6px;text-align:right;">'+l.saldo+'</td><td style="padding:6px;text-align:right;">'+(Math.round(l.q*10)/10)+'</td><td style="padding:6px;text-align:right;font-weight:bold;">'+(Math.round(l.cob*10)/10)+' mês(es)</td><td style="padding:6px;color:'+cor(l.cob)+';font-weight:bold;">'+txt(l.cob)+'</td><td style="padding:6px;font-size:10px;color:var(--txt-mid);">'+l.cli.map(nfEsc).join(', ')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty"><p>Nenhum cliente On Trade com carta e local de atendimento cadastrados ainda.</p></div>');
+}
+// ══════════════════════════════════════════════
+// TRAVA DE ESTOQUE NO PEDIDO
+// Todos os rótulos aparecem; a quantidade não pode passar do DISPONÍVEL:
+// disponível = estoque total − reservas (cartas, espelhos, eventos, negociação) − pedidos fechados ainda não enviados.
+// Liga/desliga pelo Administrador (Estoque → Reservas). Desligada por padrão.
+// ══════════════════════════════════════════════
+let estTrava={ativa:false,ts:0,busy:null,peds:[]}, estUserQty=null;
+document.addEventListener('input',e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains('qi')&&t.closest&&t.closest('#ot-body')) estUserQty=t; },true);
+function estItsDb(v){ let x=v; for(let i=0;i<2&&typeof x==='string';i++){ try{ x=JSON.parse(x); }catch(e){ return []; } } return Array.isArray(x)?x:[]; }
+async function estTravaFlag(){
+  try{ const r=await dbCall('select','config_sistema',{select:'*',filters:{chave:'estoque_trava'}}); let v={}; try{ v=JSON.parse((r&&r[0]&&r[0].valor)||'{}'); }catch(e){} estTrava.ativa=!!v.ativa; }
+  catch(e){ estTrava.ativa=false; } // se não conseguir ler, não trava a venda
+}
+async function estTravaCarregar(force){
+  if(estTrava.busy) return estTrava.busy;
+  if(!force&&Date.now()-estTrava.ts<60000) return;
+  estTrava.busy=(async()=>{
+    try{
+      await estTravaFlag();
+      if(estTrava.ativa){
+        await estCarregar(); await resCarregar();
+        try{ await carCarregar(); }catch(e){}
+        try{ const es=await dbCall('select','pedido_envios',{select:'*'}); const me={}; (es||[]).forEach(x=>{ me[x.pedido_id]=x; }); enviosCache=me; }catch(e){}
+        // todos os pedidos (o vendedor só vê os dele na lista, mas o estoque é de todos)
+        estTrava.peds=(await dbCall('select','pedidos',{select:'id,status,bling_id,excluido,created_at,itens_snapshot'}))||[];
+      }
+    }catch(e){ estTrava.ativa=false; }
+    estTrava.ts=Date.now(); estTrava.busy=null;
+  })();
+  return estTrava.busy;
+}
+// garrafas já comprometidas por pedidos (espelho sem Bling ou fechado/Bling) ainda não enviados, criados a partir do corte
+function estComprometidos(excl){
+  const out={};
+  (estTrava.peds||[]).forEach(p=>{
+    if(p.excluido||p.id===excl) return;
+    const esp=p.status==='espelho'&&!p.bling_id, fech=p.status==='fechado'||!!p.bling_id;
+    if(!esp&&!fech) return;
+    const cri=String(p.created_at||'').slice(0,10); if(!cri||cri<RES_CORTE) return;
+    const st=(enviosCache[p.id]&&enviosCache[p.id].status)||'a_programar'; if(envComRastreio(st)||st==='entregue') return;
+    estItsDb(p.itens_snapshot).forEach(it=>{ const q=parseInt(it.qty)||0; if(q>0&&it.nome) out[it.nome]=(out[it.nome]||0)+q; });
+  });
+  return out;
+}
+function estTravaIsento(){ const e=editId&&enviosCache[editId]; return !!(e&&(envComRastreio(e.status)||e.status==='entregue')); }
+function estDispFn(){
+  const excl=editId||null, cli=(pedCtx&&pedCtx.cli)||null, comp=estComprometidos(excl), h=pipHojeISO(), car={}, man={};
+  if(carOk){ try{ const dem=carDemanda(); Object.keys(dem).forEach(l=>Object.keys(dem[l]).forEach(n=>{ car[n]=(car[n]||0)+dem[l][n].q; })); }catch(e){} }
+  resManual.forEach(r=>{ if(r.valido_ate&&String(r.valido_ate).slice(0,10)<h) return; man[r.produto_nome]=(man[r.produto_nome]||0)+(parseInt(r.quantidade)||0); });
+  return nome=>{ let c=car[nome]||0; try{ if(cli&&cli.local_estoque_id&&carMap[cli.id]) c-=carConsumoUsado(cli,nome); }catch(e){} // a carta do próprio cliente não bloqueia o pedido dele
+    return Math.max(0,estTotal(nome)-(comp[nome]||0)-Math.max(0,c)-(man[nome]||0)); };
+}
+function estTravaLinha(tr,nome,qtyI){
+  const td=tr.querySelector('td'); if(!td) return;
+  let sp=tr.querySelector('.est-disp'); if(!sp){ sp=document.createElement('div'); sp.className='est-disp'; sp.style.cssText='font-size:10px;margin-top:2px;'; td.appendChild(sp); }
+  if(!estTrava.ativa||!estTemLocais()||!nome||estTravaIsento()){ sp.textContent=''; return; }
+  const disp=estDispFn()(nome); let outras=0;
+  document.querySelectorAll('#ot-body tr').forEach(r=>{ if(r===tr) return; const w=r.querySelector('.ws'), q=r.querySelector('.qi'); if(w&&w.value===nome) outras+=parseInt(q&&q.value)||0; });
+  (bonifItens||[]).forEach(b=>{ if(b.nome===nome) outras+=parseInt(b.qty)||0; });
+  const lim=Math.max(0,disp-outras); let q=parseInt(qtyI.value)||0;
+  if(q>lim&&estUserQty===qtyI){ qtyI.value=lim>0?lim:''; q=lim; showToast(lim>0?('Só há '+lim+' garrafa'+(lim>1?'s':'')+' disponível'+(lim>1?'is':'')+' de '+nome+'.'):('Sem estoque disponível de '+nome+'.')); }
+  if(estUserQty===qtyI) estUserQty=null;
+  const ruim=q>lim;
+  sp.style.color=(ruim||lim===0)?'var(--red)':'var(--txt-mid)';
+  sp.textContent=ruim?('Acima do disponível: só há '+lim):(lim===0?'Sem estoque disponível':('Disponível: '+lim));
+}
+async function estTravaErro(items){
+  await estTravaCarregar(true);
+  if(!estTrava.ativa||!estTemLocais()||estTravaIsento()) return '';
+  const fn=estDispFn(), need={};
+  items.forEach(i=>{ need[i.nome]=(need[i.nome]||0)+(parseInt(i.qty)||0); });
+  (bonifItens||[]).forEach(b=>{ need[b.nome]=(need[b.nome]||0)+(parseInt(b.qty)||0); });
+  const bad=Object.keys(need).filter(n=>need[n]>fn(n));
+  if(!bad.length) return '';
+  return 'Estoque insuficiente: '+bad.map(n=>n+' (pedido '+need[n]+', disponível '+fn(n)+')').join('; ')+'.';
+}
+async function estTravaToggle(){
+  const nova=!estTrava.ativa;
+  if(nova){
+    const comSaldo=CAT.filter(w=>w.ativo!==false&&estTotal(w.nome)>0).length;
+    const msg=comSaldo?'Ligar a trava de estoque? Os vendedores não vão conseguir colocar no pedido mais garrafas do que o disponível.':'ATENÇÃO: nenhum rótulo tem saldo lançado em "Estoque por local". Com a trava ligada NENHUM pedido vai passar. Ligar mesmo assim?';
+    if(!confirm(msg)) return;
+  }
+  try{
+    await dbCall('upsert','config_sistema',{data:{chave:'estoque_trava',valor:JSON.stringify({ativa:nova,por:CU.user,em:new Date().toISOString()})},onConflict:'chave'});
+    estTrava.ativa=nova; estTrava.ts=0; try{ audit('editar','Trava de estoque nos pedidos: '+(nova?'ligada':'desligada'),'estoque'); }catch(e){}
+    showToast('Trava de estoque '+(nova?'ligada':'desligada'),true); renderEstoque();
+  }catch(e){ showToast('Erro: '+e.message); }
 }
 // alerta de ruptura no pedido (só avisa, não bloqueia)
 function ruptAtualizar(){
@@ -9683,11 +9773,22 @@ function resEspelhos(){
   });
   return out;
 }
+function resFechados(){
+  const out={};
+  (S.pedidos()||[]).forEach(p=>{
+    if(p.deletedAt) return;
+    const fech=p.status==='fechado'||!!p.blingId; if(!fech) return;
+    const cri=String(p.createdAt||p.data||p.updatedAt||'').slice(0,10); if(!cri||cri<RES_CORTE) return;
+    if(envComRastreio(envStatus(p))||envStatus(p)==='entregue') return;
+    (p.items||[]).forEach(it=>{ const q=parseInt(it.qty)||0; if(q>0&&it.nome) out[it.nome]=(out[it.nome]||0)+q; });
+  });
+  return out;
+}
 function resCartas(){ const out={}; if(!carOk) return out; const dem=carDemanda(); Object.keys(dem).forEach(lid=>Object.keys(dem[lid]).forEach(n=>{ out[n]=(out[n]||0)+dem[lid][n].q; })); return out; }
 function resPorProduto(){
-  const esp=resEspelhos(), car=resCartas(), ev={}, ng={}; const h=pipHojeISO();
+  const esp=resEspelhos(), fch=resFechados(), car=resCartas(), ev={}, ng={}; const h=pipHojeISO();
   resManual.forEach(r=>{ if(r.valido_ate&&String(r.valido_ate).slice(0,10)<h) return; const m=r.tipo==='negociacao'?ng:ev; m[r.produto_nome]=(m[r.produto_nome]||0)+(parseInt(r.quantidade)||0); });
-  return CAT.filter(w=>w.ativo!==false).map(w=>{ const n=w.nome, e=(esp[n]||{}).q||0, c=car[n]||0, v=ev[n]||0, g=ng[n]||0, tot=estTotal(n), res=e+c+v+g; return {w,n,tot,e,c,v,g,res,livre:tot-res}; }).filter(r=>r.tot||r.res);
+  return CAT.filter(w=>w.ativo!==false).map(w=>{ const n=w.nome, e=(esp[n]||{}).q||0, f=fch[n]||0, c=car[n]||0, v=ev[n]||0, g=ng[n]||0, tot=estTotal(n), res=e+f+c+v+g; return {w,n,tot,e,f,c,v,g,res,livre:tot-res}; }).filter(r=>r.tot||r.res);
 }
 function renderReservas(div){
   if(!estTemLocais()){ div.innerHTML='<div class="empty"><p>Cadastre locais e saldos em “Estoque por local” para ver as reservas.</p></div>'; return; }
@@ -9695,11 +9796,11 @@ function renderReservas(div){
   ls.forEach(r=>{ tG+=r.tot; tR+=r.res; vR+=r.res*estPreco(r.w); });
   const kpi=(t,v,c)=>'<div style="flex:1;min-width:140px;background:var(--cream);border-radius:8px;padding:10px;"><div style="font-size:10px;color:var(--txt-mid);text-transform:uppercase;">'+t+'</div><div style="font-size:18px;font-weight:bold;color:'+(c||'var(--wine)')+';">'+v+'</div></div>';
   const sum=k=>ls.reduce((a,r)=>a+r[k],0);
-  let h='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">'+kpi('Estoque total',tG+' gf')+kpi('Reservado',tR+' gf')+(verR?kpi('Valor reservado',fmtBRL(vR)):'')+kpi('Livre p/ venda',(tG-tR)+' gf',(tG-tR)<0?'var(--red)':'var(--green)')+'</div>';
-  h+='<div style="font-size:11px;color:var(--txt-mid);margin-bottom:8px;">Reserva = cartas (On Trade) + pedidos espelho (inclusive futuros) + eventos + negociação. O volume reservado não fica liberado para venda. Só entram pedidos criados a partir de 15/11/2026 e ainda não enviados; os anteriores são ignorados.</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:6px;text-align:left;">Rótulo</th><th>Estoque</th><th>Cartas</th><th>Espelhos</th><th>Eventos</th><th>Negociação</th><th>Reservado</th><th>Livre</th></tr></thead><tbody>'
-   +ls.map(r=>'<tr style="border-bottom:0.5px solid var(--stripe);text-align:center;"><td style="padding:6px;text-align:left;">'+nfEsc(r.n)+'</td><td>'+r.tot+'</td><td>'+r.c+'</td><td>'+r.e+'</td><td>'+r.v+'</td><td>'+r.g+'</td><td style="font-weight:bold;">'+r.res+'</td><td style="font-weight:bold;color:'+(r.livre<0?'var(--red)':'var(--green)')+';">'+r.livre+'</td></tr>').join('')
-   +'<tr style="border-top:2px solid var(--stripe);font-weight:bold;text-align:center;"><td style="padding:6px;text-align:left;">Total</td><td>'+tG+'</td><td>'+sum('c')+'</td><td>'+sum('e')+'</td><td>'+sum('v')+'</td><td>'+sum('g')+'</td><td>'+tR+'</td><td>'+(tG-tR)+'</td></tr></tbody></table>';
+  let h=(CU.role==='admin'?'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--cream);border-radius:8px;padding:10px 12px;margin-bottom:12px;"><span style="font-size:12px;">🔒 <b>Trava de estoque nos pedidos:</b> <b style="color:'+(estTrava.ativa?'var(--green)':'var(--red)')+';">'+(estTrava.ativa?'LIGADA':'desligada')+'</b></span><button class="bsm bsm-w" onclick="estTravaToggle()">'+(estTrava.ativa?'Desligar':'Ligar')+'</button><span style="font-size:11px;color:var(--txt-mid);">Ligada: o vendedor não consegue pôr no pedido mais garrafas do que o disponível.</span></div>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">'+kpi('Estoque total',tG+' gf')+kpi('Reservado',tR+' gf')+(verR?kpi('Valor reservado',fmtBRL(vR)):'')+kpi('Livre p/ venda',(tG-tR)+' gf',(tG-tR)<0?'var(--red)':'var(--green)')+'</div>';
+  h+='<div style="font-size:11px;color:var(--txt-mid);margin-bottom:8px;">Reservado = cartas (On Trade) + pedidos espelho (inclusive futuros) + pedidos fechados ainda não enviados + eventos + negociação. O volume reservado não fica liberado para venda: o disponível é o estoque menos o reservado. Só entram pedidos criados a partir de 15/11/2026 e ainda não enviados; os anteriores são ignorados.</div>';
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:6px;text-align:left;">Rótulo</th><th>Estoque</th><th>Cartas</th><th>Espelhos</th><th>Fechados a enviar</th><th>Eventos</th><th>Negociação</th><th>Reservado</th><th>Livre</th></tr></thead><tbody>'
+   +ls.map(r=>'<tr style="border-bottom:0.5px solid var(--stripe);text-align:center;"><td style="padding:6px;text-align:left;">'+nfEsc(r.n)+'</td><td>'+r.tot+'</td><td>'+r.c+'</td><td>'+r.e+'</td><td>'+r.f+'</td><td>'+r.v+'</td><td>'+r.g+'</td><td style="font-weight:bold;">'+r.res+'</td><td style="font-weight:bold;color:'+(r.livre<0?'var(--red)':'var(--green)')+';">'+r.livre+'</td></tr>').join('')
+   +'<tr style="border-top:2px solid var(--stripe);font-weight:bold;text-align:center;"><td style="padding:6px;text-align:left;">Total</td><td>'+tG+'</td><td>'+sum('c')+'</td><td>'+sum('e')+'</td><td>'+sum('f')+'</td><td>'+sum('v')+'</td><td>'+sum('g')+'</td><td>'+tR+'</td><td>'+(tG-tR)+'</td></tr></tbody></table>';
   h+='<div style="margin-top:18px;font-size:12px;font-weight:bold;color:var(--wine);">Reservas manuais (eventos e negociação)</div>';
   if(!resOk) h+='<div style="font-size:11px;color:var(--txt-mid);margin:6px 0;">Rode o SQL <b>setup_campanhas_reservas.sql</b> para cadastrar eventos e negociações.</div>';
   else{
@@ -11119,6 +11220,7 @@ function updateRow(tr){
   safraI.value=wine.safra;tipoI.value=wine.tipo;
   const price=polPreco(wine);
   priceI.value=fmtBRL(price);
+  try{ estTravaLinha(tr,nome,qtyI); }catch(e){}
   const qty=parseInt(qtyI.value)||0;
   cxI.value=qty>0?(qty%6===0?(qty/6)+' cx':qty+' un'):'—';
   const neg=parseFloat(negI.value)||price;
@@ -11528,6 +11630,7 @@ async function salvar(){
   const items=collectItems();
   if(!items.length){showToast('Adicione pelo menos um item');return;}
   { const pe=polValidarPedido(items); if(pe){ showToast(pe); return; } }
+  { let ee=''; try{ ee=await estTravaErro(items); }catch(e){ ee=''; } if(ee){ showToast(ee); return; } }
   if(polOk&&CU.role!=='admin'&&document.getElementById('f-forma').value==='cartao'&&!polCartaoPermitido()&&!(editId&&((S.pedidos().find(p=>p.id===editId)||{}).faturamento||{}).forma==='cartao')){ showToast('Cartão de crédito só está habilitado para clientes B2C.'); return; }
   { const ce=CU.role==='admin'?'':polCartaoErro(document.getElementById('f-forma').value,parseInt(document.getElementById('f-parc').value)||1,parseBRL(document.getElementById('t-geral').textContent)); if(ce){ showToast(ce); return; } }
   const extras=[];
