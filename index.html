@@ -12550,12 +12550,21 @@ async function enviarBling(){
   const somaItensBling=Math.round(p.items.reduce((sm,it)=>sm+(it.bonif?0:(it.qty*it.price)),0)*100)/100;
   const difTotal=Math.round((totalGeral-somaItensBling)*100)/100;
   const transporteBling=difTotal>0.009?{frete:difTotal}:null;
+  // Valor enviado ao Bling: cada garrafa x 27,25/29, arredondado PARA CIMA no centavo. O sistema (pedido, parcelas, frete, boletos) mantém os valores originais;
+  // só o pedido no Bling usa o valor reduzido. As parcelas enviadas ao Bling são recalculadas para somar o total do Bling (itens reduzidos + frete/desconto do sistema).
+  const FATOR_BLING=27.25/29;
+  const precoBling=it=>it.bonif?0:Math.ceil(Math.round(it.price*FATOR_BLING*1e6)/1e4)/100;
+  const somaItensReduz=Math.round(p.items.reduce((sm,it)=>sm+it.qty*precoBling(it),0)*100)/100;
+  const totalBling=Math.round((somaItensReduz+difTotal)*100)/100;
+  const pvB=Math.round((totalBling/np)*100)/100;
+  const parcelasBling=parcelas.map((x,i)=>({...x,valor:(i===np-1?Math.round((totalBling-pvB*(np-1))*100)/100:pvB)}));
+
   const descontoBling=difTotal<-0.009?{valor:-difTotal,unidade:'REAL'}:null;
   const payload={data:(fat.data||new Date().toISOString().slice(0,10)),contato:{
     nome:p.cliente?.razao||'', tipo:tipoDoc, documento:docFinal.replace(/[^\d]/g,''), ie:p.cliente?.ie||'',
     telefone:p.cliente?.tel||'', email:p.cliente?.email||'',
     endereco:{geral:{endereco:(ruaParte||'').trim(),cep:(p.cliente?.cep||'').replace(/[^\d]/g,''),municipio:p.cliente?.cidade||''}}
-  },itens:p.items.map(it=>({codigo:depara[it.nome].codigo_bling,descricao:(depara[it.nome].nome_bling||(it.nome+' '+it.safra))+(it.bonif?' (Bonificação)':''),quantidade:it.qty,valor:it.bonif?0:it.price})),parcelas,...(transporteBling?{transporte:transporteBling}:{}),...(descontoBling?{desconto:descontoBling}:{}),observacoes:`WG ${p.id} · ${p.vendedorName||p.vendedor}`};
+  },itens:p.items.map(it=>({codigo:depara[it.nome].codigo_bling,descricao:(depara[it.nome].nome_bling||(it.nome+' '+it.safra))+(it.bonif?' (Bonificação)':''),quantidade:it.qty,valor:precoBling(it)})),parcelas:parcelasBling,...(transporteBling?{transporte:transporteBling}:{}),...(descontoBling?{desconto:descontoBling}:{}),observacoes:`WG ${p.id} · ${p.vendedorName||p.vendedor}`};
   const url=VERCEL_URL+'/api/bling';
   const body=JSON.stringify({endpoint,payload});
   const headers={'Content-Type':'application/json'};
