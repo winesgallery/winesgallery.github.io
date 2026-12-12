@@ -3118,7 +3118,7 @@ body.mod-fin [style*="#7D2A44"],body.mod-fin [style*="#7B1E3A"]{color:var(--wine
 <div class="modal-bg" id="modal-baixa"><div class="modal" style="max-width:640px;width:96vw;max-height:94vh;overflow:auto;"><h3 id="bx-titulo">Confirmar pagamento</h3>
 <div id="bx-info" style="font-size:12px;color:var(--txt-mid);margin-bottom:8px;"></div><div id="bx-prev" style="display:none;margin-bottom:10px;"></div><input type="hidden" id="bx-ped"><input type="hidden" id="bx-parc">
 <label class="mlbl">Data do pagamento</label><input class="mfi" id="bx-data" type="date">
-<label class="mlbl" id="bx-lbl">Comprovante</label><input class="mfi" id="bx-file" type="file" accept="application/pdf,image/*">
+<label class="mlbl" id="bx-lbl">Comprovante</label><input class="mfi" id="bx-file" type="file" accept="application/pdf,image/*" onchange="bxArquivo()">
 <label class="mlbl">Observação (opcional)</label><input class="mfi" id="bx-obs" type="text">
 <div id="bx-msg" style="font-size:12px;margin-top:6px;"></div>
 <div class="modal-btns"><button class="btn-clr" onclick="closeModal('modal-baixa')">Cancelar</button><button class="btn-grn" id="bx-save" onclick="cobSalvarBaixa()" style="padding:9px 18px;">Salvar</button></div></div></div>
@@ -5057,7 +5057,7 @@ function cobAbrirBaixa(pid,parcela){
   document.getElementById('bx-obs').value=''; document.getElementById('bx-file').value='';
   const _cv=(!parcela&&p.comprovante&&p.comprovante.url)?p.comprovante:null;
   document.getElementById('bx-lbl').textContent=parcela?'Comprovante (opcional) — até 3 MB':(_cv?'O vendedor já anexou o comprovante. Anexe outro só se quiser trocar — até 3 MB':'Comprovante de pagamento (obrigatório) — até 3 MB');
-  document.getElementById('bx-msg').innerHTML=''; bxPreview(_cv); document.getElementById('bx-save').disabled=false;
+  document.getElementById('bx-msg').innerHTML=''; bxPreview(_cv); window._bxValidado=false; window._bxTemCv=!!(_cv&&nfUrl(_cv.url)); bxAtualizaValidacao();
   document.getElementById('modal-baixa').classList.add('open');
 }
 function bxPreview(cv){
@@ -5067,8 +5067,20 @@ function bxPreview(cv){
   box.style.display='block';
   box.innerHTML='<div style="font-size:11px;font-weight:bold;color:var(--wine);margin-bottom:4px;">Comprovante enviado pelo vendedor'+(cv.por?' ('+nfEsc(cv.por)+')':'')+' <a href="'+u+'" target="_blank" rel="noopener" style="font-weight:normal;margin-left:8px;">abrir em nova aba ↗</a></div>'
     +(pdf?'<iframe src="'+u+'" style="width:100%;height:380px;border:1px solid var(--gold);border-radius:6px;background:#fff;"></iframe>'
-          :'<div style="max-height:380px;overflow:auto;border:1px solid var(--gold);border-radius:6px;background:#fff;text-align:center;"><img src="'+u+'" alt="Comprovante" style="max-width:100%;"></div>');
+          :'<div style="max-height:380px;overflow:auto;border:1px solid var(--gold);border-radius:6px;background:#fff;text-align:center;"><img src="'+u+'" alt="Comprovante" style="max-width:100%;"></div>')
+    +'<div id="bx-val" style="display:flex;align-items:center;gap:10px;margin-top:8px;"><button type="button" class="btn-wine" id="bx-val-btn" onclick="bxValidar()" style="padding:8px 14px;">✓ Validar comprovante</button><span id="bx-val-st" style="font-size:12px;font-weight:bold;color:#B9770E;">Aguardando validação</span></div>';
 }
+function bxAtualizaValidacao(){
+  const temArq=!!(document.getElementById('bx-file')||{}).files&&document.getElementById('bx-file').files.length>0;
+  const precisa=!!window._bxTemCv&&!temArq&&!window._bxValidado;
+  const st=document.getElementById('bx-val-st'), bt=document.getElementById('bx-val-btn'), val=document.getElementById('bx-val');
+  if(val) val.style.display=(window._bxTemCv&&!temArq)?'flex':'none';
+  if(st){ st.textContent=window._bxValidado?'✔ Comprovante validado':'Aguardando validação'; st.style.color=window._bxValidado?'#1F5C2E':'#B9770E'; }
+  if(bt) bt.style.display=window._bxValidado?'none':'inline-block';
+  document.getElementById('bx-save').disabled=precisa;
+}
+function bxValidar(){ window._bxValidado=true; document.getElementById('bx-msg').innerHTML=''; bxAtualizaValidacao(); }
+function bxArquivo(){ bxAtualizaValidacao(); }
 async function cobSalvarBaixa(){
   const pid=document.getElementById('bx-ped').value, parcela=parseInt(document.getElementById('bx-parc').value)||0;
   const p=S.pedidos().find(x=>x.id===pid); if(!p) return;
@@ -5076,13 +5088,14 @@ async function cobSalvarBaixa(){
   const file=document.getElementById('bx-file').files[0], data=document.getElementById('bx-data').value, obs=document.getElementById('bx-obs').value.trim();
   if(!data){ msg.style.color='var(--red)'; msg.textContent='Informe a data do pagamento.'; return; }
   if(!parcela&&!file&&!(p.comprovante&&p.comprovante.url)){ msg.style.color='var(--red)'; msg.textContent='Anexe o comprovante de pagamento.'; return; }
+  if(!parcela&&!file&&p.comprovante&&p.comprovante.url&&!window._bxValidado){ msg.style.color='var(--red)'; msg.textContent='Valide o comprovante antes de salvar.'; return; }
   btn.disabled=true; msg.style.color='var(--txt-mid)'; msg.textContent='Salvando…';
   try{
     const comp=file?await nfUpload(file,'comprovantes'):((!parcela&&p.comprovante&&p.comprovante.url)?p.comprovante.url:null);
     const agora=new Date().toISOString();
     if(!parcela){
       await dbCall('update','pedido_fluxo',{data:{pagamento_status:'confirmado',pagamento_comprovante_url:comp,pagamento_confirmado_por:CU.user,pagamento_confirmado_em:agora,pagamento_obs:obs||null},filters:{pedido_id:pid}});
-      fluxoHist(pid,'pagamento','Pagamento confirmado pelo Financeiro'+(obs?' · '+obs:''));
+      fluxoHist(pid,'pagamento','Comprovante validado e pagamento confirmado pelo Financeiro'+(obs?' · '+obs:''));
     } else {
       const x=cobParcelas(p).find(y=>y.n===parcela); if(!x) throw new Error('Parcela não encontrada');
       const upd={status:'paga',pago_em:data,valor_pago:x.valor,origem_baixa:'manual',baixa_manual:true,comprovante_url:comp,atualizado_por:CU.user,atualizado_em:agora};
