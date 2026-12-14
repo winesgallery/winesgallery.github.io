@@ -12274,9 +12274,9 @@ function renderList(){
     if(cnF&&p.cType!==cnF)return false;
     if(stF){if(stF==='bling'&&!p.blingId)return false;if(stF!=='bling'&&p.status!==stF)return false;}
     if(mesF){
-      const dref=p.faturamento?.data?String(p.faturamento.data).substring(0,10):(p.data?String(p.data).substring(0,10):'');
-      if(!dref) return false;
-      const dt=new Date(dref+'T12:00:00');
+      const dref=p.faturamento?.data?String(p.faturamento.data).substring(0,10):'';
+      const dt=dref?new Date(dref+'T12:00:00'):new Date(pedCriadoMs(p)||NaN); // sem data de faturamento (espelho), vale a data em que foi inserido
+      if(isNaN(dt.getTime())) return false;
       if(dt.getFullYear()!==anoF||dt.getMonth()+1!==mesF) return false;
     }
     if(srF&&!p.cliente?.razao?.toLowerCase().includes(srF))return false;
