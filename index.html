@@ -13789,13 +13789,6 @@ async function lcAutoConciliar(){
   const uso={}; cands.forEach(l=>l.forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
   let n=0;
   for(const p of atras){ const a=cands.get(p.id); if(a.length===1&&uso[a[0].c.id]===1){ await lcBaixarParcela(p,{data:lcData10(a[0].c.data_pagamento),cand:a[0].c}); n++; } }
-  let g=0;
-  try{
-    const abertas=(lcCache||[]).filter(x=>x.origem==='pedido'&&x.status==='previsto'&&lcStatusEf(x)==='atrasado');
-    const sug=lcSugerirGrupos(abertas,(lcCache||[]).filter(lcPixSolto)).filter(x=>x.auto);
-    for(const x of sug){ await lcBaixarGrupo(x.ps,[x.c]); g++; try{ audit('editar','Conciliação automática: Pix de '+fmtBRL(x.soma)+' ('+(x.c.contraparte||'')+') pagou '+x.ps.length+' parcelas','financeiro'); }catch(e){} }
-  }catch(e){ console.warn('auto grupo pix:',e.message); }
-  n+=g;
   let v={n:0}; try{ await lcCarregar(); v=await lcVincularAbertos(); }catch(e){ console.warn('vincular abertos:',e.message); }
   if(n||v.n){ await lcCarregarBases(false); await lcSincronizar(); }
   return {n,vinculados:v.n};
@@ -13835,48 +13828,28 @@ async function lcDuplResolver(){
   }catch(e){ showToast('Erro: '+e.message); }
 }
 
-function lcSugGruposHtml(atras,pool){
-  const S=lcSugerirGrupos(atras,pool); window._lcSug=S; if(!S.length) return '';
-  const lin=(x,i)=>'<label style="display:block;font-size:11px;padding:4px 0;border-top:1px solid var(--stripe);line-height:1.45;"><input type="checkbox" class="lc-sg" value="'+i+'"'+(x.auto?' checked':'')+'> <b>'+nfEsc(x.c.contraparte||'—')+'</b> pagou <b>'+fmtBRL(lcValorEf(x.c))+'</b> em '+chBR(lcData10(x.c.data_pagamento))+' ⇄ '+x.ps.length+' parcelas ('+x.ps.map(p=>fmtBRL(p.valor)+' venc. '+chBR(lcData10(p.data_vencimento))).join(' + ')+')'+(Math.abs(x.dif)>0.01?' · diferença '+fmtBRL(x.dif):'')+(x.auto?' <span style="color:var(--green);">🟢 mesmo pedido, soma exata</span>':' <span style="color:#7A5200;">🟡 confira</span>')+'</label>';
-  return '<div style="margin-bottom:14px;padding:12px;border:1px solid #9CC4A4;background:#F1F8F2;border-radius:8px;"><div style="font-size:13px;font-weight:bold;margin-bottom:4px;">💡 '+S.length+' Pix que pagaram várias parcelas de uma vez</div>'+
-    '<div style="font-size:11px;color:var(--txt-mid);margin-bottom:6px;line-height:1.5;">O valor do Pix é a soma de parcelas em atraso do mesmo cliente. Ao baixar, as parcelas ficam pagas na data do Pix, o Pix deixa de contar como receita solta e o boleto aberto no C6 dessas parcelas é encerrado.</div>'+
-    '<div style="max-height:240px;overflow:auto;background:var(--white);padding:4px 8px;border-radius:6px;">'+S.map(lin).join('')+'</div>'+
-    '<button class="btn-grn" style="padding:7px 14px;margin-top:8px;" onclick="lcSugGruposAplicar()">✔ Baixar os marcados</button></div>';
-}
-async function lcSugGruposAplicar(){
-  const sel=[...document.querySelectorAll('.lc-sg:checked')].map(e=>(window._lcSug||[])[Number(e.value)]).filter(Boolean);
-  if(!sel.length){ showToast('Nada marcado'); return; }
-  const tot=sel.reduce((t,x)=>t+x.ps.length,0);
-  if(!confirm('Baixar '+tot+' parcela(s) com '+sel.length+' Pix?')) return;
-  let ok=0;
-  try{
-    for(const x of sel){
-      const ps=x.ps.map(p=>lcCache.find(y=>y.id===p.id)).filter(Boolean), c=lcCache.find(y=>y.id===x.c.id);
-      if(!c||ps.length!==x.ps.length){ showToast('Lista desatualizada: reabra a aba'); break; }
-      await lcBaixarGrupo(ps,[c]); ok++;
-      try{ audit('editar','Conciliação: Pix de '+fmtBRL(x.soma)+' ('+(x.c.contraparte||'')+') pagou '+ps.length+' parcelas','financeiro'); }catch(e){}
-    }
-  }catch(e){ showToast('Erro após '+ok+' baixa(s): '+e.message); }
-  await lcCarregarBases(false); try{ await lcSincronizar(); }catch(e){} await lcCarregar(); lcDesenhar(); if(ok) showToast(ok+' Pix conciliado(s)',true);
-}
 function lcConciliarHtml(){
   const {atras,pool}=lcConciliarDados();
   if(!atras.length) return '<div class="empty"><p>Nenhuma parcela em atraso para conciliar. 🎉</p></div>';
   const linhas=atras.map(p=>({p,cands:lcCandidatos(p,pool)})).sort((a,b)=>String(a.p.contraparte||'').localeCompare(String(b.p.contraparte||''))||String(a.p.data_vencimento).localeCompare(String(b.p.data_vencimento)));
   const uso={}; linhas.forEach(l=>l.cands.filter(x=>x.nivel>=3).forEach(x=>{ uso[x.c.id]=(uso[x.c.id]||0)+1; }));
   window._lcConc=linhas;
+  const GR=lcSugerirGrupos(atras,pool); window._lcSug=GR;
   let nAlta=0,nMedia=0,nSem=0,tot=0;
   linhas.forEach(l=>{ tot+=Number(l.p.valor)||0; const m=l.cands[0]?l.cands[0].nivel:0; if(m>=3) nAlta++; else if(m>=1) nMedia++; else nSem++; });
   const opts=l=>{
     const unico=l.cands.filter(x=>x.nivel>=3);
-    const pre=(unico.length===1&&uso[unico[0].c.id]===1)?unico[0].c.id:'';
-    return '<option value="">— nenhum —</option>'+l.cands.slice(0,4).map(x=>'<option value="'+nfEsc(x.c.id)+'"'+(x.c.id===pre?' selected':'')+'>'+['','🔸','🟡','🟢','🔢'][x.nivel]+' '+nfEsc((LC_ORIG[x.c.origem]||'C6')+' · pago '+chBR(lcData10(x.c.data_pagamento))+' · '+fmtBRL(lcValorEf(x.c))+' · '+(x.c.contraparte||'')+' ('+x.why+')')+'</option>').join('')+'<option value="__outro">💵 Pago por outro meio</option>';
+    let pre=(unico.length===1&&uso[unico[0].c.id]===1)?unico[0].c.id:'';
+    const gOpts=GR.map((x,gi)=>({x,gi})).filter(o=>o.x.ps.some(p=>p.id===l.p.id));
+    if(gOpts.length===1&&gOpts[0].x.auto&&!pre) pre='__g:'+gOpts[0].gi;
+    const gHtml=gOpts.map(o=>'<option value="__g:'+o.gi+'"'+(pre==='__g:'+o.gi?' selected':'')+'>🧩 Pix '+nfEsc(fmtBRL(lcValorEf(o.x.c))+' de '+chBR(lcData10(o.x.c.data_pagamento))+' · paga '+o.x.ps.length+' parcelas juntas ('+o.x.ps.map(q=>fmtBRL(q.valor)+' venc. '+chBR(lcData10(q.data_vencimento))).join(' + ')+')')+'</option>').join('');
+    return '<option value="">— nenhum —</option>'+gHtml+l.cands.slice(0,4).map(x=>'<option value="'+nfEsc(x.c.id)+'"'+(x.c.id===pre?' selected':'')+'>'+['','🔸','🟡','🟢','🔢'][x.nivel]+' '+nfEsc((LC_ORIG[x.c.origem]||'C6')+' · pago '+chBR(lcData10(x.c.data_pagamento))+' · '+fmtBRL(lcValorEf(x.c))+' · '+(x.c.contraparte||'')+' ('+x.why+')')+'</option>').join('')+'<option value="__outro">💵 Pago por outro meio</option>';
   };
   const rows=linhas.map((l,i)=>'<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;"><strong>'+nfEsc(l.p.contraparte||'—')+'</strong><br><span style="font-size:10px;color:var(--txt-mid);">'+nfEsc(l.p.descricao||'')+'</span><br><input id="lc-nb-'+i+'" value="'+nfEsc(l.p.numero_boleto||'')+'" placeholder="Nº do boleto (nosso nº ou código)" style="font-size:10px;width:200px;margin-top:3px;"> <button class="bsm bsm-w" style="font-size:10px;" onclick="lcConcNumero('+i+')" title="Procurar o boleto do C6 por este número">🔍</button></td>'+
     '<td style="padding:6px;white-space:nowrap;">'+chBR(lcData10(l.p.data_vencimento))+'<br><span style="font-size:10px;color:var(--red);">'+lcDias(lcData10(l.p.data_vencimento),chIso(new Date()))+' dias</span></td>'+
     '<td style="padding:6px;text-align:right;white-space:nowrap;">'+fmtBRL(l.p.valor)+'</td>'+
     '<td style="padding:6px;"><select id="lc-cs-'+i+'" onchange="lcConcMudou('+i+')" style="max-width:420px;font-size:11px;">'+opts(l)+'</select> <input type="date" id="lc-cd-'+i+'" value="'+(lcData10(l.p.data_vencimento)||'')+'" style="font-size:11px;display:none;" title="Data em que foi pago"></td></tr>').join('');
-  return lcSugGruposHtml(atras,pool)+'<div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+atras.length+' parcela(s) em atraso</b> ('+fmtBRL(tot)+'). Sugestões: 🟢 '+nAlta+' alta · 🟡/🔸 '+nMedia+' possível · '+nSem+' sem sugestão.<br>Para cada parcela, escolha o pagamento do C6 correspondente, ou marque <b>Pago por outro meio</b> (entra como receita recebida, com a data informada). As 🟢 únicas já vêm marcadas.</div>'+
+  return '<div style="font-size:12px;margin-bottom:8px;line-height:1.6;"><b>'+atras.length+' parcela(s) em atraso</b> ('+fmtBRL(tot)+'). Sugestões: 🟢 '+nAlta+' alta · 🟡/🔸 '+nMedia+' possível · '+nSem+' sem sugestão.<br>Para cada parcela, escolha o pagamento do C6 correspondente, ou marque <b>Pago por outro meio</b> (entra como receita recebida, com a data informada). As 🟢 únicas já vêm marcadas.</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn-grn" onclick="lcConcAplicar()" style="padding:7px 14px;">✔ Aplicar selecionados</button><button class="bsm bsm-w" onclick="lcConcSemSugestao()">Marcar as sem escolha como “pago por outro meio”</button></div>'+
     '<div class="tbl-scroll" style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;min-width:860px;"><thead><tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Cliente / pedido</th><th style="padding:6px;">Vencimento</th><th style="padding:6px;text-align:right;">Valor</th><th style="padding:6px;">Pagamento encontrado</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+lcGrupoHtml(atras,pool);
 }
@@ -13957,21 +13930,64 @@ function lcConcSemSugestao(){
 }
 // roda as seleções ao abrir a aba (mostra a data nas linhas “por outro meio”)
 async function lcConcAplicar(){
-  const L=window._lcConc||[], pool=lcConciliarDados().pool, usados=new Set(), acoes=[];
+  const L=window._lcConc||[], pool=lcConciliarDados().pool, G=window._lcSug||[], usados=new Set(), acoes=[], grupos=new Map();
+  const idxDe={}; L.forEach((l,i)=>{ idxDe[l.p.id]=i; });
+  let conflito='';
   L.forEach((l,i)=>{
     const s=document.getElementById('lc-cs-'+i); if(!s||!s.value) return;
+    if(s.value.startsWith('__g:')){ const gi=Number(s.value.slice(4)); if(G[gi]) grupos.set(gi,G[gi]); return; }
     if(s.value==='__outro'){ const d=lcData10((document.getElementById('lc-cd-'+i)||{}).value); if(d) acoes.push({p:l.p,data:d,cand:null}); return; }
     const c=pool.find(x=>x.id===s.value); if(!c||usados.has(c.id)) return; usados.add(c.id);
     acoes.push({p:l.p,data:lcData10(c.data_pagamento),cand:c});
   });
-  if(!acoes.length){ showToast('Nada selecionado'); return; }
-  const nOutro=acoes.filter(a=>!a.cand).length, totOutro=acoes.filter(a=>!a.cand).reduce((s,a)=>s+Number(a.p.valor),0), totC6=acoes.filter(a=>a.cand).reduce((s,a)=>s+Number(a.p.valor),0);
-  if(!confirm('Baixar '+acoes.length+' parcela(s)?\n\n• '+(acoes.length-nOutro)+' conciliada(s) com o C6: '+fmtBRL(totC6)+'\n• '+nOutro+' como pago por outro meio: '+fmtBRL(totOutro)+' (entra como receita recebida)\n\nA baixa também aparece em Receitas & Fluxo de Caixa.')) return;
+  // as parcelas de um Pix agrupado precisam ir juntas: nenhuma delas pode ter outra escolha
+  grupos.forEach((g,gi)=>{ g.ps.forEach(p=>{ const i=idxDe[p.id]; const v=i==null?'':(document.getElementById('lc-cs-'+i)||{}).value; if(v!=='__g:'+gi) conflito=(p.contraparte||'')+' · parcela de '+fmtBRL(p.valor)+' (venc. '+chBR(lcData10(p.data_vencimento))+') precisa estar marcada com o mesmo Pix'; }); });
+  if(conflito){ showToast('Pix de várias parcelas: '+conflito); return; }
+  if(!acoes.length&&!grupos.size){ showToast('Nada selecionado'); return; }
+  window._lcPend={acoes,grupos:[...grupos.values()]};
+  lcConcVerificar();
+}
+// 2ª etapa: conferir o que vai ser baixado antes de gravar
+function lcConcVerificar(){
+  const P=window._lcPend; if(!P) return;
+  const tab=(h)=>'<table style="width:100%;border-collapse:collapse;font-size:12px;">'+h+'</table>';
+  const gl=P.grupos.map(g=>{
+    const v=lcValorEf(g.c), dif=Math.round((v-g.soma)*100)/100;
+    return '<tr style="border-top:1px solid var(--stripe);"><td style="padding:6px;vertical-align:top;"><b>'+nfEsc(g.c.contraparte||'—')+'</b><br><span style="font-size:11px;color:var(--txt-mid);">Pix '+fmtBRL(v)+' em '+chBR(lcData10(g.c.data_pagamento))+'</span></td>'+
+      '<td style="padding:6px;">'+g.ps.map(p=>'Parcela '+nfEsc(String(p.parcela||''))+' · '+fmtBRL(p.valor)+' · venc. '+chBR(lcData10(p.data_vencimento))+'<span style="font-size:10px;color:var(--txt-mid);"> ('+nfEsc(p.pedido_id||'')+')</span>').join('<br>')+'</td>'+
+      '<td style="padding:6px;text-align:right;white-space:nowrap;">Soma '+fmtBRL(g.soma)+'<br><b style="color:'+(Math.abs(dif)<=0.01?'var(--green)':'#7A5200')+';">'+(Math.abs(dif)<=0.01?'confere':'dif. '+fmtBRL(dif)+(dif>0?' (juros e multa)':''))+'</b></td></tr>';
+  }).join('');
+  const nC6=P.acoes.filter(a=>a.cand).length, nOut=P.acoes.filter(a=>!a.cand).length;
+  const totC6=P.acoes.filter(a=>a.cand).reduce((t,a)=>t+Number(a.p.valor),0), totOut=P.acoes.filter(a=>!a.cand).reduce((t,a)=>t+Number(a.p.valor),0);
+  const nParc=P.acoes.length+P.grupos.reduce((t,g)=>t+g.ps.length,0);
+  const box=document.createElement('div'); box.id='lc-verif';
+  box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  box.innerHTML='<div style="background:var(--white);border-radius:10px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:16px;">'+
+    '<div style="font-size:15px;font-weight:bold;margin-bottom:4px;">Conferir antes de baixar</div>'+
+    '<div style="font-size:12px;color:var(--txt-mid);margin-bottom:10px;line-height:1.5;">'+nParc+' parcela(s) serão baixadas. Confira principalmente os pagamentos que somam mais de uma parcela.</div>'+
+    (P.grupos.length?'<div style="font-size:12px;font-weight:bold;margin:6px 0 2px;">🧩 Um pagamento para várias parcelas</div>'+tab('<tr style="background:var(--stripe);text-align:left;"><th style="padding:6px;">Pagamento</th><th style="padding:6px;">Parcelas quitadas</th><th style="padding:6px;text-align:right;">Conferência</th></tr>'+gl):'')+
+    (nC6?'<div style="font-size:12px;margin-top:10px;">• '+nC6+' parcela(s) conciliada(s) com pagamento do C6, 1 a 1: <b>'+fmtBRL(totC6)+'</b></div>':'')+
+    (nOut?'<div style="font-size:12px;margin-top:4px;">• '+nOut+' parcela(s) como pago por outro meio: <b>'+fmtBRL(totOut)+'</b> (entra como receita recebida)</div>':'')+
+    '<div style="font-size:11px;color:var(--txt-mid);margin-top:10px;line-height:1.5;">Ao baixar, o Pix deixa de contar como receita solta e o boleto aberto no C6 dessas parcelas é encerrado. A baixa aparece em Receitas &amp; Fluxo de Caixa.</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;"><button class="bsm bsm-w" onclick="lcConcFecharVerif()">Voltar</button><button class="btn-grn" style="padding:7px 16px;" onclick="lcConcExecutar()">✔ Confirmar e baixar</button></div></div>';
+  document.body.appendChild(box);
+}
+function lcConcFecharVerif(){ const b=document.getElementById('lc-verif'); if(b) b.remove(); }
+async function lcConcExecutar(){
+  const P=window._lcPend; if(!P) return; window._lcPend=null;
+  const btn=document.querySelector('#lc-verif .btn-grn'); if(btn) btn.disabled=true;
   let ok=0;
   try{
-    for(const a of acoes){ await lcBaixarParcela(a.p,a); ok++; }
+    for(const a of P.acoes){ await lcBaixarParcela(a.p,a); ok++; }
+    for(const g of P.grupos){
+      const ps=g.ps.map(p=>lcCache.find(x=>x.id===p.id)).filter(Boolean), c=lcCache.find(x=>x.id===g.c.id);
+      if(!c||ps.length!==g.ps.length) throw new Error('lista desatualizada: reabra a aba');
+      await lcBaixarGrupo(ps,[c]); ok+=ps.length;
+      try{ audit('editar','Conciliação: Pix de '+fmtBRL(lcValorEf(c))+' ('+(c.contraparte||'')+') pagou '+ps.length+' parcelas','financeiro'); }catch(e){}
+    }
     try{ audit('editar','Conciliação de atrasados: '+ok+' parcela(s) baixada(s)','financeiro'); }catch(e){}
   }catch(e){ showToast('Erro após '+ok+' baixa(s): '+e.message); }
+  lcConcFecharVerif();
   await lcCarregarBases(false); try{ await lcSincronizar(); }catch(e){} await lcCarregar(); lcDesenhar(); showToast(ok+' parcela(s) baixada(s)',true);
 }
 let finCanal='';
