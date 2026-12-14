@@ -12283,23 +12283,8 @@ function renderList(){
     if(flF&&!fluxoFiltroOk(p,flF))return false;
     return true;
   });
-  // Ordenar: pedidos com data de faturamento primeiro (mais recente no topo)
-  // Pedidos sem faturamento (espelho) depois, por data de criação mais recente
-  lista.sort(function(a,b){
-    function getTs(p){
-      var fd=p.faturamento&&p.faturamento.data?String(p.faturamento.data).substring(0,10):'';
-      if(fd&&fd.length===10){var d=new Date(fd+'T12:00');if(!isNaN(d))return d.getTime();}
-      return 0;
-    }
-    var da=getTs(a), db=getTs(b);
-    if(da&&db) return db-da; // ambos têm faturamento: mais recente no topo
-    if(da) return -1; // a tem faturamento, b não: a sobe
-    if(db) return 1;  // b tem faturamento, a não: b sobe
-    // Nenhum tem faturamento: ordenar por data de criação
-    var ca=new Date(a.data||a.createdAt||0).getTime();
-    var cb=new Date(b.data||b.createdAt||0).getTime();
-    return cb-ca; // mais recente no topo
-  });
+  // Ordenar pela data em que o pedido foi inserido: mais recente no topo
+  lista.sort(function(a,b){ return pedCriadoMs(b)-pedCriadoMs(a); });
   const cont=document.getElementById('list-container');
   if(!lista.length){cont.innerHTML='<div class="empty"><p>Nenhum pedido encontrado.</p></div>';return;}
   const isDelTab=(CU.role==='admin'||CU.role==='gerente')&&listTab==='excluidos';
@@ -12315,17 +12300,16 @@ function renderList(){
      const vLine=((isAG||vt)&&p.vendedorName)?` · <strong style="color:var(--wine);">${p.vendedorName}</strong>`:'';
     const commB=p.comments?.length?`<span style="background:var(--gold-light);color:var(--wine);padding:1px 5px;border-radius:8px;font-size:9px;font-weight:bold;">💬 ${p.comments.length}</span>`:'';
     const delInfo=isDelTab?`<span style="font-size:10px;color:var(--txt-mid);"> · Excluído por ${p.deletedBy||'?'} em ${p.deletedAt?new Date(p.deletedAt).toLocaleDateString('pt-BR'):''}</span>`:'';
-    const _rawDate=p.createdAt||p.data||p.updatedAt||'';
-    let _dtIns=null;
-    if(_rawDate){
-      try{
-        // Se já tem T é ISO completo, senão adicionar hora para evitar UTC shift
-        _dtIns=new Date(_rawDate.length>10&&_rawDate.includes('T')?_rawDate:_rawDate.substring(0,10)+'T12:00:00');
-      }catch(ex){_dtIns=null;}
-    }
-    const _dtStr=(_dtIns&&!isNaN(_dtIns.getTime()))?_dtIns.toLocaleDateString('pt-BR'):'—';
-    return `<div class="pc"><div style="flex:1;min-width:0;"><span class="pi-name">${p.cliente?.razao||'—'} ${ctb}${bonTag}${dupEtiqueta(_dupMap[p.id])}</span><span class="pi-sub">${p.id} · Inserido em: ${_dtStr}${vLine} ${commB}${delInfo}</span></div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${stHtml}${isDelTab?'':fluxoNFHtml(p)+fluxoCobHtml(p)+fluxoEnvHtml(p)+fluxoEvHtml(p)}<span class="p-total">${fmtBRL(p.total)}</span>${(canEdit||canViewDel)&&isDelTab?`<button class="bsm bsm-w" onclick="openEditReadonly('${p.id}')">👁 Ver</button>`:''}${canEdit&&!isDelTab?`<button class="bsm bsm-w" onclick="openEdit('${p.id}')">✏️ Abrir</button>`:''}${canRestore?`<button class="bsm" style="background:#FFF8EC;color:var(--wine);border:1px solid var(--gold);" onclick="openRestoreModal('${p.id}')">↩️ Restaurar</button>`:''}${canDel?`<button class="bsm bsm-d" onclick="askDel('${p.id}',event)">🗑</button>`:''}</div></div>`;
+    const _ms=pedCriadoMs(p), _dtStr=_ms?new Date(_ms).toLocaleDateString('pt-BR'):'—', _dtTit=_ms?new Date(_ms).toLocaleString('pt-BR'):'';
+    return `<div class="pc"><div style="flex:1;min-width:0;"><span class="pi-name"><span title="Inserido em ${_dtTit}" style="font-weight:normal;font-size:12px;color:var(--txt-mid);margin-right:6px;">${_dtStr}</span>${p.cliente?.razao||'—'} ${ctb}${bonTag}${dupEtiqueta(_dupMap[p.id])}</span><span class="pi-sub">${p.id}${vLine} ${commB}${delInfo}</span></div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${stHtml}${isDelTab?'':fluxoNFHtml(p)+fluxoCobHtml(p)+fluxoEnvHtml(p)+fluxoEvHtml(p)}<span class="p-total">${fmtBRL(p.total)}</span>${(canEdit||canViewDel)&&isDelTab?`<button class="bsm bsm-w" onclick="openEditReadonly('${p.id}')">👁 Ver</button>`:''}${canEdit&&!isDelTab?`<button class="bsm bsm-w" onclick="openEdit('${p.id}')">✏️ Abrir</button>`:''}${canRestore?`<button class="bsm" style="background:#FFF8EC;color:var(--wine);border:1px solid var(--gold);" onclick="openRestoreModal('${p.id}')">↩️ Restaurar</button>`:''}${canDel?`<button class="bsm bsm-d" onclick="askDel('${p.id}',event)">🗑</button>`:''}</div></div>`;
   }).join('');
+}
+// Data/hora em que o pedido foi inserido. Pedidos vindos do banco não trazem a data; o id (PED-<milissegundos>) guarda o momento da criação.
+function pedCriadoMs(p){
+  const raw=p.createdAt||p.data||'';
+  if(raw){ const d=new Date(String(raw).length>10&&String(raw).includes('T')?raw:String(raw).substring(0,10)+'T12:00:00'); if(!isNaN(d.getTime())) return d.getTime(); }
+  const m=/^PED-(\d{12,13})$/.exec(String(p.id||'')); if(m) return parseInt(m[1],10);
+  const u=new Date(p.updatedAt||0).getTime(); return isNaN(u)?0:u;
 }
 function openEdit(id){
   const fonte=listTab==='excluidos'?S.excluidos():S.pedidos();
