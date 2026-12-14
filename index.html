@@ -11637,7 +11637,16 @@ async function crPainel(el,modo){
   }
 }
 
+// Trava contra clique repetido: o Salvar espera respostas do servidor (estoque, crédito); se a tela está lenta e a pessoa clica de novo, cada clique criava um pedido novo.
+var _salvandoPed=false;
 async function salvar(){
+  if(_salvandoPed){ showToast('Salvando o pedido... aguarde.'); return; }
+  _salvandoPed=true;
+  const bts=document.querySelectorAll('button[onclick="salvar()"]'); bts.forEach(b=>{ b.disabled=true; });
+  try{ await salvarPedido(); }
+  finally{ _salvandoPed=false; bts.forEach(b=>{ b.disabled=false; }); }
+}
+async function salvarPedido(){
   const razao=document.getElementById('c-razao').value.trim();
   if(!razao){showToast('Informe a Razão Social');return;}
   const items=collectItems();
