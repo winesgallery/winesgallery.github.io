@@ -13045,7 +13045,7 @@ function lcDesejados(){
   });
   // Comissões a pagar (as pagas pela folha já estão na despesa de pessoal): janela de pagamento -4 a +3 meses
   try{
-    const h=new Date(), vistos=new Set();
+    const h=new Date(), vistos=new Set(), abertas=[];
     for(let k=-4;k<=3;k++){
       const d=new Date(h.getFullYear(),h.getMonth()+k,1);
       finComissoesParaPagamento(d.getFullYear(),d.getMonth()+1).forEach(l=>{
@@ -13054,12 +13054,29 @@ function lcDesejados(){
         if(vistos.has(chave)||!(val>0)||finComissaoViaFolha(chave)) return; vistos.add(chave);
         const rec=(finComissoesPagamentoCache||[]).find(r=>r.id===chave); const pago=!!rec&&rec.status==='pago';
         const dv=l.dataVencimento?(l.dataVencimento instanceof Date?chIso(l.dataVencimento):lcData10(l.dataVencimento)):null;
-        out.push({id:'CM:'+chave,tipo:'despesa',origem:'comissao',origem_ref:chave,pedido_id:null,parcela:null,
+        const item={id:'CM:'+chave,tipo:'despesa',origem:'comissao',origem_ref:chave,pedido_id:null,parcela:null,
           descricao:'Comissão '+(l.tipo==='cascata'?'(cascata) ':'')+(l.nome||l.beneficiario)+' · venda '+String(l._mes).padStart(2,'0')+'/'+l._ano+' · '+String(l.canal||'').toUpperCase(),
           contraparte:l.nome||l.beneficiario||null,documento:null,categoria:'comissao',subcategoria:null,canal:l.canal||null,valor:val,
-          data_competencia:l._ano+'-'+String(l._mes).padStart(2,'0')+'-01',data_vencimento:dv,data_pagamento:pago?(lcData10(rec.data_pagamento)||null):null,valor_pago:pago?val:null,status:pago?'pago':'previsto',a_classificar:false});
+          data_competencia:l._ano+'-'+String(l._mes).padStart(2,'0')+'-01',data_vencimento:dv,data_pagamento:pago?(lcData10(rec.data_pagamento)||null):null,valor_pago:pago?val:null,status:pago?'pago':'previsto',a_classificar:false};
+        if(pago) out.push(item); else abertas.push(item); // pagas ficam 1 a 1; em aberto são somadas por pessoa/mês na folha
       });
     }
+    // Comissões em aberto: UMA linha por pessoa e mês de pagamento (folha), em vez de uma por venda/canal
+    const gr=new Map();
+    abertas.forEach(it=>{
+      const k=(it.contraparte||'')+'|'+String(it.data_vencimento||'').slice(0,7);
+      if(!gr.has(k)) gr.set(k,[]); gr.get(k).push(it);
+    });
+    gr.forEach((arr,k)=>{
+      const mesPag=k.split('|')[1]||'';
+      const rot=mesPag?(mesPag.slice(5,7)+'/'+mesPag.slice(0,4)):'';
+      const venc=arr.map(x=>x.data_vencimento).filter(Boolean).sort()[0]||null;
+      const vendas=[...new Set(arr.map(x=>x.data_competencia.slice(5,7)+'/'+x.data_competencia.slice(0,4)))].sort().join(', ');
+      const tot=Math.round(arr.reduce((t,x)=>t+x.valor,0)*100)/100;
+      out.push(Object.assign({},arr[0],{id:'CM:F:'+k,origem_ref:arr.map(x=>x.origem_ref).join(';'),
+        descricao:'Folha · Comissões '+rot+' · '+(arr[0].contraparte||'')+' · vendas '+vendas,valor:tot,data_vencimento:venc,
+        data_competencia:(mesPag||arr[0].data_competencia.slice(0,7))+'-01',canal:null}));
+    });
   }catch(e){ console.warn('comissões na base:',e.message); }
   return out;
 }
