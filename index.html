@@ -12499,7 +12499,7 @@ async function enviarBling(){
   const action=document.getElementById('bling-action').value;
   const lista=S.pedidos();const p=lista.find(x=>x.id===editId);if(!p){showToast('Pedido não encontrado');return;}
   if((p.items||[]).some(i=>i.bonif)&&!(p.bonif&&p.bonif.status==='aprovada')){showToast('Bonificação ainda não aprovada: o pedido não pode ir ao Bling');return;}
-  if(action==='pedido_venda'&&p.status!=='fechado'){ const g=await crGate(p,{verificar:true}); if(!g.ok){ alert('🔒 Crédito bloqueado para este cliente. O pedido não pode ir ao Bling até o Financeiro regularizar ou liberar.'); return; } }
+  if(action==='pedido_venda'&&p.status!=='fechado'){ let g=await crGate(p,{verificar:true}); if(!g.ok&&crPodeLiberar(Number(p.total)||0)){ g=await crGate(p); /* quem tem alçada libera aqui mesmo, com justificativa */ } if(!g.ok){ alert('🔒 Crédito bloqueado para este cliente. O pedido não pode ir ao Bling até o Financeiro regularizar ou liberar.'); return; } }
   const btn=document.getElementById('bling-ok-btn');btn.disabled=true;btn.textContent='Enviando...';
   const resultDiv=document.getElementById('bling-result');
   const endpoint=action==='pedido_venda'?'https://api.bling.com.br/Api/v3/pedidos/vendas':'https://api.bling.com.br/Api/v3/orcamentos';
