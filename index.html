@@ -9126,7 +9126,8 @@ function setEstoqueTab(tab,btn){
   });
   renderEstoque();
 }
-async function initEstoque(){ const bv=document.getElementById('etab-valor'); if(bv) bv.style.display=CU?.role==='admin'?'':'none'; setEstoqueTab('produtos',document.getElementById('etab-prod')); }
+function podeVerValorEstoque(){ return !!CU&&(CU.role==='admin'||ehGerAdm()); }
+async function initEstoque(){ const bv=document.getElementById('etab-valor'); if(bv) bv.style.display=podeVerValorEstoque()?'':'none'; setEstoqueTab('produtos',document.getElementById('etab-prod')); }
 async function renderEstoque(){
   const div=document.getElementById('estoque-content');
   if(!div)return;
@@ -9765,7 +9766,7 @@ async function estGravar(lid,nome,qtd){
 }
 function renderEstPorLocal(div){
   const ls=estAtivos();
-  div.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;"><input class="fi" id="est-busca" placeholder="Filtrar rótulo…" oninput="estFiltrar()" style="max-width:240px;"><button class="bsm bsm-w" onclick="estSalvarMatriz()">💾 Salvar alterações</button></div>
+  div.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;"><input class="fi" id="est-busca" placeholder="Filtrar rótulo…" oninput="estFiltrar()" style="max-width:240px;"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="bsm bsm-w" onclick="estExportarExcel()">📥 Exportar resumo (Excel)</button><button class="bsm bsm-w" onclick="estSalvarMatriz()">💾 Salvar alterações</button></div></div>
   <div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:7px 6px;text-align:left;">Rótulo</th>${ls.map(l=>'<th style="padding:7px 6px;text-align:center;">'+nfEsc(l.nome)+'</th>').join('')}<th style="padding:7px 6px;text-align:right;">Total</th></tr></thead><tbody>
   ${CAT.filter(w=>w.ativo!==false).map(w=>`<tr class="est-row" data-n="${nfEsc(w.nome.toLowerCase())}" style="border-bottom:0.5px solid var(--stripe);"><td style="padding:6px;"><strong>${nfEsc(w.nome)}</strong><br><span style="font-size:10px;color:var(--txt-mid);">${nfEsc(w.marca||'')}</span></td>${ls.map(l=>`<td style="padding:6px;text-align:center;"><input type="number" min="0" class="est-in" data-l="${nfEsc(l.id)}" data-n="${nfEsc(w.nome)}" data-v="${estDisp(l.id,w.nome)}" value="${estDisp(l.id,w.nome)}" style="width:70px;text-align:center;padding:4px;border:1.5px solid var(--stripe);border-radius:5px;"></td>`).join('')}<td style="padding:6px;text-align:right;font-weight:bold;color:var(--wine);">${estTotal(w.nome)}</td></tr>`).join('')}
   </tbody><tfoot><tr style="border-top:2px solid var(--stripe);font-weight:bold;"><td style="padding:7px 6px;">TOTAL GERAL (garrafas)</td>${ls.map(l=>'<td style="padding:7px 6px;text-align:center;">'+CAT.filter(w=>w.ativo!==false).reduce((a,w)=>a+estDisp(l.id,w.nome),0)+'</td>').join('')}<td style="padding:7px 6px;text-align:right;color:var(--wine);">${CAT.filter(w=>w.ativo!==false).reduce((a,w)=>a+estTotal(w.nome),0)}</td></tr></tfoot></table></div>`;
@@ -9831,7 +9832,7 @@ async function resAdd(){
 }
 async function resDel(id){ try{ await dbCall('update','estoque_reservas',{data:{ativo:false},filters:{id}}); renderEstoque(); }catch(e){ showToast('Erro: '+e.message); } }
 function renderEstValor(div){
-  if(CU?.role!=='admin'){ div.innerHTML='<div class="empty"><p>Acesso restrito ao administrador.</p></div>'; return; }
+  if(!podeVerValorEstoque()){ div.innerHTML='<div class="empty"><p>Acesso restrito a quem tem permissão.</p></div>'; return; }
   if(!estTemLocais()){ div.innerHTML='<div class="empty"><p>Cadastre locais e saldos em “Estoque por local” para ver o valor.</p></div>'; return; }
   const ls=estAtivos(), prods=CAT.filter(w=>w.ativo!==false);
   const totL={}, garL={}; ls.forEach(l=>{ totL[l.id]=0; garL[l.id]=0; });
@@ -9847,6 +9848,26 @@ function renderEstValor(div){
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><div style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;padding:10px 14px;min-width:150px;"><div style="font-size:10px;color:var(--txt-mid);">TOTAL GERAL</div><div style="font-size:20px;font-weight:bold;color:var(--wine);">${fmtBRL(totV)}</div><div style="font-size:10px;color:var(--txt-mid);">${totG} garrafas</div></div>
   ${ls.map(l=>'<div style="background:var(--white);border:1px solid var(--stripe);border-radius:8px;padding:10px 14px;min-width:150px;"><div style="font-size:10px;color:var(--txt-mid);">'+nfEsc(l.nome).toUpperCase()+'</div><div style="font-size:18px;font-weight:bold;">'+fmtBRL(totL[l.id])+'</div><div style="font-size:10px;color:var(--txt-mid);">'+garL[l.id]+' garrafas</div></div>').join('')}</div>
   <div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="border-bottom:2px solid var(--stripe);"><th style="padding:7px 6px;text-align:left;">Rótulo</th><th style="padding:7px 6px;text-align:right;">Preço unit.</th>${ls.map(l=>'<th style="padding:7px 6px;text-align:right;">'+nfEsc(l.nome)+'</th>').join('')}<th style="padding:7px 6px;text-align:right;">Total</th></tr></thead><tbody>${linhas||'<tr><td colspan="9" style="padding:12px;color:var(--txt-mid);">Nenhum rótulo com saldo.</td></tr>'}</tbody></table></div>`;
+}
+// Resumo do estoque no momento (Excel): saldo por rótulo e por local. Quem pode ver valores recebe também preço e valor.
+async function estExportarExcel(){
+  try{
+    await estCarregar();
+    const ls=estAtivos(), prods=CAT.filter(w=>w.ativo!==false), comValor=podeVerValorEstoque();
+    const agora=new Date(), dh=agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const cab=['Rótulo','Marca'].concat(ls.map(l=>l.nome),['Total (garrafas)']); if(comValor) cab.push('Preço unit. ('+String(estTabelaPreco).toUpperCase()+')','Valor em estoque');
+    const linhas=[]; const tot=ls.map(()=>0); let totG=0, totV=0;
+    prods.forEach(w=>{ const q=ls.map(l=>estDisp(l.id,w.nome)), g=q.reduce((a,b)=>a+b,0); if(!g) return;
+      q.forEach((v,i)=>{ tot[i]+=v; }); totG+=g; const pr=estPreco(w);
+      const lin=[w.nome,w.marca||''].concat(q,[g]); if(comValor){ lin.push(pr,g*pr); totV+=g*pr; } linhas.push(lin); });
+    const rodape=['TOTAL',''].concat(tot,[totG]); if(comValor) rodape.push('',totV);
+    const aoa=[['Resumo do estoque em '+dh+' · gerado por '+(CU.name||CU.user)],[],cab].concat(linhas,[rodape]);
+    const X=await chCarregarXLSX(); const wb=X.utils.book_new(); const ws=X.utils.aoa_to_sheet(aoa);
+    ws['!cols']=cab.map((c,i)=>({wch:i===0?42:i===1?18:16}));
+    X.utils.book_append_sheet(wb,ws,'Estoque por local');
+    X.writeFile(wb,'estoque_'+chIso(agora)+'_'+String(agora.getHours()).padStart(2,'0')+'h'+String(agora.getMinutes()).padStart(2,'0')+'.xlsx');
+    try{ audit('exportar','Resumo do estoque exportado (Excel)','estoque'); }catch(e){}
+  }catch(e){ showToast('Não consegui gerar o Excel: '+e.message); }
 }
 function estFiltrar(){ const q=(document.getElementById('est-busca').value||'').toLowerCase(); document.querySelectorAll('.est-row').forEach(r=>{ r.style.display=r.dataset.n.includes(q)?'':'none'; }); }
 async function estSalvarMatriz(){
