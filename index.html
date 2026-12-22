@@ -9118,7 +9118,7 @@ async function consumirEstoqueAmostras(am){
 let estoqueTabAtual='produtos';
 function setEstoqueTab(tab,btn){
   estoqueTabAtual=tab;
-  if(tab==='valor'&&CU?.role!=='admin') tab=estoqueTabAtual='produtos';
+  if(tab==='valor'&&!podeVerValorEstoque()) tab=estoqueTabAtual='produtos';
   ['prod','locais','amostras','mov','valor','ontrade','reservas'].forEach((t,i)=>{
     const b=document.getElementById('etab-'+t);
     const tabs=['produtos','locais','amostras','movimentos','valor','ontrade','reservas'];
